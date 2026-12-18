@@ -110,7 +110,7 @@ The first five were fitted on all 32 clips, aiming for 1.5% FPR with the extensi
 | Bag brightness | 60 | Recall stays between 99.82 and 99.87% from 45 to 90 |
 | Minimum length | 8 s | Found 167 of 168 spliced spans of 10 to 15 s. No extra false positives on the clips |
 | Extension at each end | 1 s | Removes 8 of 17 missed seconds for 31 s of extra false positives. A better trade than loosening any threshold |
-| Blown-out pixel | 250 full range, 215 otherwise | Camera B's brightest 0.1% of pixels sit at 204 to 227. At 230, bright clips shown at its levels were wrongly flagged for up to 230 s. At 215, 0 s |
+| Blown-out pixel | 250 full range, 215 otherwise | Camera B's brightest 0.1% of pixels sit at 204 to 227. At 230, bright clips shown at its levels were wrongly flagged for up to 191 s in version 1 and 230 s in version 2. At 215, 0 s |
 | Blown-out cell | 30% of its pixels | 10 to 60% gives the same score. Without the rule, FPR is 3.0% (version 1) |
 | Frozen | 0.02 | Between 0.001 (synthetic freeze) and 0.072 (quietest real still) |
 | Black label | 45 | Only affects the label. Bags and dark spans measure 5 to 28, covered lenses 35 to 77. 97.5% of found dead seconds get the right class |
@@ -263,11 +263,11 @@ Read line by line on 2026-12-17.
 | A camera nudged every 6 s or less | Missed dead time | Known limit, and unlikely |
 | Work of 10 s or less between two dead spans | Lost | Accepted. The brief ranks missed dead time as worse |
 | Black borders around the picture | Version 1 flagged active footage when borders covered half the frame | No clip has borders. Not handled |
-| A new camera | FPR over 2%. Tuned on camera B and scored on camera A, it was 2.6 to 3.2% |
+| A new camera | FPR over 2%. Tuned on camera B and scored on camera A, it was 2.6 to 3.2% | One fixed threshold set, no per-clip tuning |
 | Foggy or low-contrast work | False positives. At 30% contrast FPR rises from 1.2 to 3.6%, at 12% to 11.8%, in simulated footage | Known limit |
 | Grainy active footage | The noise rule flags more of it: 1.05% against 0.45% without it, at heavy simulated grain | Accepted. Without the rule, a grainy covered lens is found only 25% of the time, against 100% |
 | Very bright dead scenes on standard-range video | Missed dead time | Seen only in simulated footage. Known limit |
-| Still camera at 1 fps, in 10-bit video or at tiny sizes | Found, but may be labelled `frozen` | Label only | One fixed threshold set, no per-clip tuning |
+| Still camera at 1 fps, in 10-bit video or at tiny sizes | Found, but may be labelled `frozen` | Label only |
 | Active footage from a fixed mount | Flagged as dead | Stated as a known limit. A hand detector is the next step |
 | Moving bags unlike the two we have | Missed dead time | Few examples to learn from. Stated in the write-up |
 | Label mistakes | Scores shift | Karl's review, then report scores on both the original and the reviewed labels |

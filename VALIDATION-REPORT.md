@@ -118,6 +118,10 @@ The range is across three encoder settings. After the fix, dead footage at these
 
 Version 2 is better in one test and worse in the other, so its gain on new footage is not proven.
 
+- **Random halves:** tuned on 16 clips and scored on the other 16, FPR passes 2% in 42% of splits, for both versions.
+- **Across cameras:** tuned on camera B and scored on camera A, version 2's FPR is 2.6 to 3.2%.
+- **Half brightness, all 32 clips:** 13.9% FPR for version 2, against 12.4% for version 1.
+
 **Final version, all measurements repeated after the fix:** 99.85% recall, 97.2% precision, 98.5% F1 and 1.41% FPR on the reviewed labels (9 s missed, 171 s wrongly flagged). With ±3 s: 99.95% and 1.22%. Blind labels: 98.66% and 0.55%. Spliced spans of 10 to 15 s: 167 of 168 found. Spans of 10 to 12 s cut off by a clip edge: 88 of 96 found, none written as a row under 10 s. Samples of four clips in six formats (H.264, H.265, VP9, 15 fps, 60 fps, 640x400) give the same spans within 1.5 s.
 
 ## Version 1: result
@@ -360,7 +364,7 @@ Effect on accuracy at the chosen thresholds, all clips:
 
 - **Chosen:** skip the frames no other frame needs. It is faster with no measurable loss. Skipping all B-frames loses dead time even after retuning (97.8 to 98.3% recall).
 - **Keyframes as a first pass:** keyframes are 8.3 s apart, so a 10 s stretch can contain only one. In spliced tests this found 2 of 10 stretches lasting 10 s, against 9 of 10 for the full method.
-- **Keyframes plus a mid-point frame:** this fixed the misses and gave identical scores on the clips. It is not in the plan, because the simpler version already beats the 10x target.
+- **Keyframes plus a mid-point frame:** this fixed the misses and gave identical scores on the clips in an early test whose output was not saved. The plan lists it as a speed option to measure again, not to build now, because the simpler version already beats the 10x target.
 
 ## Other methods tried
 

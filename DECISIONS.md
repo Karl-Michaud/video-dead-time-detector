@@ -3,7 +3,7 @@
 How this detector was designed: what we decided, why, what we rejected, and what would change our mind.
 Entries are added when the decision is made. Wrong turns stay in, marked as overturned.
 
-**Status:** Decided, Provisional (needs data), or Overturned.
+**Status:** Decided, Proposed (until Karl approves), Provisional (needs data), or Overturned.
 
 ## Log
 
@@ -104,7 +104,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Would change it:** A much slower evaluation machine.
 
 ### 16. Final thresholds, and how much to trust them
-- **2026-12-16. Provisional until the borderline labels are reviewed.**
+- **2026-12-16. Provisional until the borderline labels were reviewed, which decision 22 records.**
 - **Decision:** One fixed set for every clip, fitted on all 32 clips and listed in `IMPLEMENTATION-PLAN.md`.
 - **Aim for 1.2% FPR when tuning, not 2%:** Aiming for exactly 2% gives 2.3% when each clip is left out in turn. Aiming for 1.2% gives 1.7%. With the extension of decision 20 the aim became 1.5%, which picks the same thresholds.
 - **Result:** 99.3% recall at 1.2% FPR on all clips. Tuned on the dev clips alone, the held-out clips score 99.1% at 1.7%.
@@ -122,13 +122,13 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Would change it:** Evaluators penalising spans just under 10 s.
 
 ### 18. Build approach A
-- **2026-12-16. Proposed, waiting for Karl's approval.**
+- **2026-12-16. Proposed. Approved by Karl on 2026-12-18 (decision 32).**
 - **Decision:** The two-tier classical cascade with the new core signal.
 - **Rejected, approach B (no Tier 2):** 97.7% recall against 99.3%. It remains the fallback.
 - **Rejected, approach C (add a hand detector):** See decision 14.
 - **Rejected, FFmpeg's own detectors:** 25.2% recall by default and 90.1% at 1.13% FPR once tuned. We first reported 77.7%, which was not a fair test. They stay as the baseline in the write-up.
 - **Rejected, packet sizes alone:** 56% recall at 2% FPR.
-- **Would change it:** Provision Labs asking for a learned approach.
+- **Would change it:** The evaluators asking for a learned approach.
 
 ### 19. An independent check before approval
 - **2026-12-16. Done.**
@@ -136,7 +136,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **What it corrected:** The held-out score was described too generously. The report also gave the grid too much credit: comparing over 5 s in both directions does most of the work, and the grid adds about 1 point. The plan was missing details needed to rebuild the detector. All three are fixed.
 
 ### 20. Lean further towards recall: extend each span by 1 s
-- **2026-12-17. Proposed with the plan, after Karl pointed back to the brief's first priority: missed dead time is worse than false positives.**
+- **2026-12-17. Proposed with the plan, after Karl pointed back to the brief's first priority: missed dead time is worse than false positives. Approved by Karl on 2026-12-18 (decision 32).**
 - **Why:** Decision 16 gave up some recall to leave margin on false positives. All 41 missed seconds turned out to be short pieces, mostly at the start or end of a dead span. No span was missed outright.
 - **Decision:** Extend every span by 1 s at both ends and keep the thresholds.
 - **Result:** Recall on all clips rises from 99.3% to 99.6%, and FPR from 1.2% to 1.4%. On left-out clips FPR is about 1.9%, with a 95% range of 0.5 to 3.7%. This replaces the scores in decision 16.
@@ -162,7 +162,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Effect on scores:** Recall stays at 99.6% and FPR at 1.4%. Missed seconds go from 24 to 26. With obstructed footage counted as dead, recall is 97.7%.
 
 ### 23. A bonus step to find useful footage, only after the main work
-- **2026-12-17. Proposed with the plan. Karl's idea.**
+- **2026-12-17. Proposed with the plan. Karl's idea. Approved by Karl on 2026-12-18 (decision 32).**
 - **Decision:** If time allows, add a separate command that ranks kept footage by signs of hands at work. It never changes `predictions.csv`. Since decision 26 it comes after detecting obstructed footage.
 - **Why:** Clip 031 shows footage that passes Stage 0 but has little value. The brief allows learned models, but it does not ask for this step.
 - **Rejected, deleting footage without hands:** See decision 21. It would discard 44% of the footage we want to keep.
@@ -199,7 +199,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Would change it:** Evaluators counting obstructed footage as dead in their main score.
 
 ### 27. No interval shorter than 10 s
-- **2026-12-17. Proposed, after Karl asked for a line-by-line check against the brief.**
+- **2026-12-17. Proposed, after Karl asked for a line-by-line check against the brief. Approved by Karl on 2026-12-18 (decision 32).**
 - **What we found:** The detector keeps observed spans of 8 s and adds 1 s at each end. At the start or end of a clip only one side can grow, so a row could be as short as 9 s. The brief asks for intervals of 10.0 s or more. None of the 32 clips triggers this.
 - **Decision:** Stretch such a span inward until it lasts 10 s. Split a span into two labels only if both parts last at least 10 s.
 - **Why:** In 96 test cuts where 10 to 12 s of dead time is cut off by the clip's start or end, 86 were found, and 79 of those came out at 10 s or more. Stretching keeps the rest.
@@ -215,7 +215,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **What did not:** About 15 wrong numbers, an unfair FFmpeg baseline, steps that could write an invalid row, and several kinds of footage the detector got wrong. `VALIDATION-REPORT.md` lists them.
 
 ### 29. Version 2 of the detector
-- **2026-12-17. Proposed with the plan.**
+- **2026-12-17. Proposed with the plan. Approved by Karl on 2026-12-18 (decision 32).**
 - **Decision:** Keep the design and add six changes: a lower blown-out cutoff for standard-range files, a 10 s bag window, a second change measure with the light level matched, a noise rule, a freeze rule, and joining dead spans up to 10 s apart.
 - **Evidence:** On Karl's labels, missed time falls from 27 to 9 s with the same 171 s wrongly flagged. On the blind labels it falls from 111 to 78 s. The joining gives nearly all of that gain. The other five barely change these scores. They are there because the detector failed without them on flicker, noise, short bag spans, freezes and camera B's bright footage.
 - **Why more rules are worth it:** The brief names flicker, sensor noise, bags, freezes and overexposed scenes, and the hidden set may hold more of them than these clips do.
