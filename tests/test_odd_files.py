@@ -109,6 +109,17 @@ def test_active_footage_at_low_frame_rate_is_not_flagged(tmp_path, fps):
     assert rows == []
 
 
+def test_active_footage_with_runs_of_skipped_frames_is_not_flagged(tmp_path):
+    # Three B-frames in a row are all skipped, which leaves 1.5 s without a new sample at 2 fps.
+    options = {"x264-params": "bframes=3:b-adapt=0:b-pyramid=none"}
+    path = write(tmp_path / "active.mp4", moving(80), steady(2, 40), 2, options=options)
+    assert max(np.diff(decode(path).slots)) == 4
+
+    rows, _ = run(path)
+
+    assert rows == []
+
+
 @pytest.mark.parametrize("fps", [1, 2, 3, 15, 60])
 def test_still_scene_is_found_at_any_frame_rate(tmp_path, fps):
     path = write(tmp_path / "still.mp4", still(30 * fps), steady(fps, 30), fps)
@@ -236,7 +247,6 @@ def test_rotation_metadata_is_ignored(tmp_path):
     with av.open(str(turned)) as container:
         assert next(container.decode(video=0)).rotation == 90
 
-    rows, _ = run(turned)
-
-    assert rows
-    assert rows == run(plain)[0]
+    # The rows alone cannot tell: this scene gives the same rows turned or not.
+    assert np.array_equal(decode(turned).frames, decode(plain).frames)
+    assert run(turned)[0] == run(plain)[0]
