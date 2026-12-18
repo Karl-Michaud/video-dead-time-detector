@@ -99,7 +99,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 ### 15. Skip only the frames no other frame needs
 - **2026-12-16. Decided.**
 - **Why:** Decoding is nearly all of the cost. Skipping these frames makes decoding 1.4 to 1.7 times faster, and the scores match decoding everything (99.3% against 99.1% recall, FPR about 1.2% for both).
-- **Rejected, skipping all B-frames:** Faster again, but recall falls to 95.8%, or 97.8% after retuning.
+- **Rejected, skipping all B-frames:** Faster again, but recall falls to 95.8%, or 97.8 to 98.3% after retuning.
 - **Rejected, keyframes as a first pass:** Keyframes are 8.3 s apart, so it found only 2 of 10 spliced stretches lasting 10 s. Adding a mid-point frame fixed that, but the simpler version already beats the 10x target.
 - **Would change it:** A much slower evaluation machine.
 
@@ -169,7 +169,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Would change it:** No time left before December 22, or a ranking that does not separate useful from idle footage.
 
 ### 24. A fourth label, `obstructed`
-- **Changed by decision 26.** It stays as a hand label, but the main tool does not detect it.
+- **Changed by decision 26.** It stays as a label, but the main tool does not detect it.
 - **2026-12-17. Proposed, after Karl challenged whether the three labels cover footage that is visible but unusable.**
 - **What we found:** Claude had treated the first 86.5 s of clip 023 as one ambiguous block. It is several different things. The wearer's own face blocks most of the lens from 0:00 to 0:22.5 and from 0:45 to 1:18. Between those, the camera is worn normally.
 - **Decision:** Label footage as `obstructed` when something in front of the lens leaves nothing usable for 10 s or more. It counts as dead. The test is usability, not how much of the view is filled.
@@ -238,7 +238,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 ### 31. Keep Python, and track speed options without building them
 - **2026-12-18. Decided by Karl.**
 - **Decision:** Change nothing in the frozen design for speed. The options and their limits are listed in the plan under "Speed options", and go in the write-up's speed against accuracy table.
-- **Why Python stays:** Decoding takes about 90% of the processing time and already runs in FFmpeg's C code through PyAV. Our own analysis is about 10% (88 s against 866 s of decoding over the 5 hours), and most of that is OpenCV and NumPy. Rewriting it in Rust or C could gain 10% at most, and would cost build time and the simple install.
+- **Why Python stays:** Decoding takes about 90% of the processing time and already runs in FFmpeg's C code through PyAV. Our own analysis is about 10% (88 s against 866 s of decoding over the 5 hours, in CPU time summed over 18 workers), and most of that is OpenCV and NumPy. Rewriting it in Rust or C could gain 10% at most, and would cost build time and the simple install.
 - **The one real option:** decoding keyframes plus one frame between them, about 1.3x in an early test. It needs speed and accuracy measured again, so it waits until the main tool is finished.
 - **Rejected:** skipping all B-frames (recall falls to 95.8%), and GPU or hardware decoding (the brief asks for CPU).
 - **Would change it:** an evaluation machine so slow that the tool falls near 10x realtime.
@@ -278,10 +278,19 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Label accuracy is counted over every found dead second:** 5791 of 5942 (97.46%). The prototype's loop skipped the first second of three spans that start on a half second, which gave 5788 of 5939. Same percentage.
 
 ### 36. A constant white picture is flagged as frozen
-- **2026-12-18. Proposed, until Karl approves.**
+- **2026-12-18. Decided by Karl.**
 - **What we found:** The synthetic tests, rebuilt for the shipped tool, flag the white-out case. The validation report said it was ignored. That was true in version 1 and the table was not run again. Version 2 added the freeze rule, and a picture that is fully white for 20 s has no change between samples, so the rule fires. The final prototype does the same on the report's own file, so the tool matches the frozen design.
-- **Decision:** Leave it. Report it as a known limit and correct the validation report.
+- **Decision:** Leave it. This is intended behaviour: a picture that is pure white and does not change for 10 s is a frozen picture, and the freeze check should catch it. The validation report is corrected. The old expectation of "ignore" came from version 1, which had no freeze rule, and from writing the case as a stand-in for overexposed work.
+- **The one caveat:** if every pixel clipped to white for 10 s while the wearer kept working, the tool could not tell that from a freeze.
 - **Why:** The design is frozen (decision 30), and this is the freeze rule doing what it was built to do. A picture with no detail that does not change for 10 s has nothing usable in it. Real overexposed work is not constant: none of the 1153 s of it in the clips is flagged.
 - **Rejected, exempting blown-out frames from the freeze rule:** a new rule, chosen on one synthetic case, after the freeze.
 - **Also found:** a freeze that has been re-encoded can have its first seconds labelled `still_dead`, because the encoder keeps refining the still picture for a few seconds. The span is still found. Only the label differs.
 - **Would change it:** Evaluators counting a constant white-out as active footage.
+
+### 37. Measured speed of the shipped tool
+- **2026-12-18. Measured.**
+- **Result:** On an Apple M5 Max (18 cores, 64 GB), the 5.07 hours of clips take 65.3 s with 18 workers (median of 5 runs, range 60.5 to 67.5 s), which is 280 times realtime. With one worker they take 625.8 s (median of 3 runs, range 607.1 to 661.0 s), which is 29 times realtime. The brief asks for at least 10.
+- **How:** the shipped command on the 32 clips, timed by the command itself. Every run's output was compared with the reference file and was identical, so each run did the full work.
+- **What limits it:** decoding. It was about 90% of the prototype's CPU time. Eighteen workers give about 9.6 times the speed of one, not 18. The likely reasons, not measured: the chip's 18 cores are of two kinds with different speeds, and the workers share memory bandwidth.
+- **Caveat:** another job used the machine on and off during the runs. An earlier set of five 18-worker runs, with a stray process holding one core, took 67.1 to 69.1 s.
+- **`predictions.csv`** in the repo is the output of these runs.

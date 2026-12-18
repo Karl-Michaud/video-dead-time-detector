@@ -8,6 +8,7 @@ dist/
 # Clips show identifiable people. Never commit video, frames or cached samples.
 *.mp4
 *.mov
+*.m4v
 *.mkv
 *.avi
 *.webm

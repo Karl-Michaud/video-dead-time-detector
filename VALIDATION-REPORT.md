@@ -1,6 +1,6 @@
 # Validation report
 
-Measured on 2026-12-16 and 17, before any detector code was written. The goal was to test the design in the master doc on the real clips and keep only what survived.
+Measured on 2026-12-16 and 17, before any detector code was written. The goal was to test the design in the master doc (the original private design document) on the real clips and keep only what survived.
 
 **Read this first.** A red-team review on 2026-12-17 led to version 2 of the design, and a second round tested that. The next two sections cover them. Every section after that describes version 1 and is kept as the evidence behind its choices.
 
@@ -24,7 +24,7 @@ Five agents worked separately and could report only what a run had shown. One ch
 - **Where they differ:** the blind labels call clip 004 from 4:05 to 5:04 dead (sure), and lean towards dead for clip 018 from 0:12 to 0:58 and clip 031 from 6:42 to the end. They do not flag the two face stretches in clip 023.
 - **The result was rebuilt independently.** A detector written from the plan's text alone scored 99.54% recall at 1.42% FPR for version 1.
 - **By category, version 2:** steady-head 4.0%, dim 13.5% and overexposed 0% wrongly flagged. Recall is 99.8% on still and 99.9% on black footage.
-- **On unseen clips, version 1:** leaving out one clip at a time gives 7.5% on steady-head and 15.4% on dim footage, worse than the fitted scores. Tuned on random halves, FPR passed 2% in 47% of 1,000 splits.
+- **On unseen clips, version 1:** leaving out one clip at a time gives 7.5% on steady-head and 15.4% on dim footage, worse than the fitted scores. Tuned on random halves, FPR passed 2% in 47% of 1,000 splits in this round. Round 2 found 42% for both versions.
 - **One camera is hardly tested.** Camera B has 5 s of dim active footage and no overexposed footage in these clips.
 
 **What the attacks broke.** Built from real clips at the 320 px working size. Recall on dead footage, version 1 against version 2:
@@ -67,6 +67,8 @@ Wrongly flagged active footage:
 The 113 s run was the first one, when other work may still have been running. In the two later pairs, version 1 took 63 and 64 s.
 
 **Speed varies between sessions.** A second full timing on 2026-12-18, with the low frame rate fix, gave 23x with one clip at a time, 69 to 91x with 6, 142 to 178x with 12 and 181 to 280x with 18. Every run is above the brief's 10x. Analysis is about 10% of the processing time, roughly twice version 1's.
+
+**The shipped tool** takes 65.3 s with 18 workers (280x) and 625.8 s with one (29x). See decision 37.
 
 ## Round 2: attacking version 2
 
@@ -213,7 +215,7 @@ The causes were seated bystanders and flickering light leaks, which are just as 
 
 ## Results by category
 
-Chosen design, all clips, strict boundaries.
+Chosen design, all clips, original labels, strict boundaries.
 
 | Dead time found | Share | Seconds | | Active footage wrongly flagged | Share | Seconds |
 |---|---|---|---|---|---|---|
@@ -384,7 +386,7 @@ Expected outcomes were written down before the first run. The first run matched 
 
 | Test | Expected | Result |
 |---|---|---|
-| Still for 10 s | flag | flagged, 90% covered |
+| Still for 10 s | flag | flagged, 100% covered (90% in version 1) |
 | Still for 7 s | ignore | ignored |
 | Black with a 4% light leak, a 10% leak, and a moving 10% leak | flag | flagged (3 tests) |
 | Frozen, and frozen then re-encoded | flag | flagged as `frozen` (2 tests) |
