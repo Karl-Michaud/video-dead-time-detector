@@ -57,12 +57,18 @@ def main() -> int:
     results = []
     with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as pool:
         futures = [pool.submit(importable_process_clip, path) for path in paths]
-        for path, future in zip(paths, futures):
-            try:
-                results.append(future.result())
-            except BrokenProcessPool:
-                # A worker killed from outside, by the system for memory or by a decoder crash.
-                results.append((path.name, 0.0, [], "a worker process died before this clip finished"))
+        try:
+            for path, future in zip(paths, futures):
+                try:
+                    results.append(future.result())
+                except BrokenProcessPool:
+                    # A worker killed from outside, by the system for memory or by a decoder crash.
+                    results.append((path.name, 0.0, [], "a worker process died before this clip finished"))
+        except KeyboardInterrupt:
+            # Leaving the block waits for every queued clip, so stop the workers first.
+            for process in pool._processes.values():
+                process.terminate()
+            raise
     elapsed = time.perf_counter() - started
 
     failed = 0
