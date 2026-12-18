@@ -1,5 +1,6 @@
 """Video file to samples: the first decoded frame of each 0.5 s slot, brightness plane only."""
 
+import math
 import os
 import sys
 
@@ -44,6 +45,8 @@ def decode(path: str | os.PathLike) -> Samples:
                 damaged += 1
                 continue
             for frame in decoded:
+                # The decoder hides most damage and returns the frame flagged corrupt, with no error.
+                damaged += frame.is_corrupt
                 frames_end = (frame.pts + frame.duration - start) * time_base
                 slot = int((frame.pts - start) * time_base / SLOT_S + SLOT_EPSILON)
                 if not slots or slot > slots[-1]:
@@ -52,14 +55,26 @@ def decode(path: str | os.PathLike) -> Samples:
 
         if not frames:
             raise ValueError("no frames could be decoded")
-        if damaged:
-            print(f"warning: {path}: skipped {damaged} damaged packet(s)", file=sys.stderr)
 
-        header = stream.duration * time_base if stream.duration else None
-        if header is None or header - packets_end > TRUNCATION_TOLERANCE_S:
-            duration = frames_end
+        if stream.duration:
+            header = stream.duration * time_base
+        elif container.duration:
+            header = container.duration / av.time_base
         else:
-            duration = header
+            header = None
+        truncated = header is not None and header - packets_end > TRUNCATION_TOLERANCE_S
+        duration = frames_end if header is None or truncated else header
+
+        problems = []
+        if damaged:
+            problems.append(f"{damaged} damaged packet(s) or frame(s)")
+        if truncated:
+            # A demuxer that loses its place after damage reports nothing; the video just ends early.
+            problems.append(f"video ends {header - packets_end:.1f} s before the length in its header")
+        if problems:
+            print(f"warning: {path}: {'; '.join(problems)}", file=sys.stderr)
+        if slots[-1] >= math.ceil(duration / SLOT_S):
+            duration = frames_end
 
         return Samples(
             slots=np.array(slots, dtype=np.int64),

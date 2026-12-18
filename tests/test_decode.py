@@ -159,3 +159,31 @@ def test_unreadable_file_is_rejected(tmp_path):
 
     with pytest.raises(av.InvalidDataError):
         decode(path)
+
+
+def test_damage_the_decoder_hides_still_warns_once(tmp_path, capfd):
+    # Here the decoder raises no error: it returns a frame flagged corrupt and carries on.
+    path = write_video(tmp_path / "ok.mkv", noise(180), fps=30)
+    data = bytearray(path.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 4096] = np.random.default_rng(1).integers(0, 256, 4096, dtype=np.uint8).tobytes()
+    damaged = tmp_path / "damaged.mkv"
+    damaged.write_bytes(data)
+    capfd.readouterr()
+
+    samples = decode(damaged)
+
+    warnings = capfd.readouterr().err.splitlines()
+    assert len(warnings) == 1
+    assert str(damaged) in warnings[0]
+    assert samples.slots[-1] == 11
+    assert samples.duration == 6.0
+
+
+def test_last_sample_lies_inside_the_duration_when_frames_outlast_the_header(tmp_path):
+    # AVI numbers these frames from 1, so the last one starts at the header's 3.0 s.
+    path = write_video(tmp_path / "late.avi", noise(90), fps=30)
+
+    samples = decode(path)
+
+    assert samples.slots[-1] < math.ceil(samples.duration / SLOT_S)
