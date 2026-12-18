@@ -35,7 +35,7 @@ Recall is 99.81% on `still_dead` and 99.87% on `black`. No clip holds a real fre
 
 ## Speed
 
-End to end on SPEED-TBD, the 5.07 h pack takes SPEED-TBD s with one worker, which is SPEED-TBD times realtime, and SPEED-TBD s with SPEED-TBD workers. Decoding is about 90% of the prototype's time, so faster analysis code could gain 10% at most. GPU decoding is out, because the brief asks for CPU.
+End to end on an Apple M5 Max (18 cores), the 5.07 h pack takes 626 s with one worker, which is 29 times realtime, and 65 s with 18 workers, which is 280 times. Decoding is about 90% of the prototype's time, so faster analysis code could gain 10% at most. GPU decoding is out, because the brief asks for CPU.
 
 | Approach | Speed | Recall, FPR | Verdict |
 |---|---|---|---|
@@ -43,7 +43,7 @@ End to end on SPEED-TBD, the 5.07 h pack takes SPEED-TBD s with one worker, whic
 | Packet sizes, no decoding | Not timed | 56%, 2% | Rejected |
 | Version 1 without Tier 2 | Same decoding | 97.7%, 1.5% | Fallback |
 | Version 1 with Tier 2 | 1.5 ms per Tier 2 check | 99.3%, 1.2% | Kept |
-| Shipped tool, version 2 | SPEED-TBD | 99.85%, 1.41% | Shipped |
+| Shipped tool, version 2 | 29x on one core, 280x on 18 | 99.85%, 1.41% | Shipped |
 | Version 1 plus a hand detector | 10.2 ms per frame | Same, 145 s flagged, not 171 s | Rejected |
 | Version 1, skipping all B-frames | 46x, not 29x | 95.8%, 0.6% | Rejected |
 | Keyframes plus mid-points | About 1.3x faster | Unchanged, result not saved | Retest |

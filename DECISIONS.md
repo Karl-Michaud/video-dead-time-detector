@@ -238,7 +238,7 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 ### 31. Keep Python, and track speed options without building them
 - **2026-12-18. Decided by Karl.**
 - **Decision:** Change nothing in the frozen design for speed. The options and their limits are listed in the plan under "Speed options", and go in the write-up's speed against accuracy table.
-- **Why Python stays:** Decoding takes about 90% of the processing time and already runs in FFmpeg's C code through PyAV. Our own analysis is about 10% (88 s against 866 s of decoding over the 5 hours), and most of that is OpenCV and NumPy. Rewriting it in Rust or C could gain 10% at most, and would cost build time and the simple install.
+- **Why Python stays:** Decoding takes about 90% of the processing time and already runs in FFmpeg's C code through PyAV. Our own analysis is about 10% (88 s against 866 s of decoding over the 5 hours, in CPU time summed over 18 workers), and most of that is OpenCV and NumPy. Rewriting it in Rust or C could gain 10% at most, and would cost build time and the simple install.
 - **The one real option:** decoding keyframes plus one frame between them, about 1.3x in an early test. It needs speed and accuracy measured again, so it waits until the main tool is finished.
 - **Rejected:** skipping all B-frames (recall falls to 95.8%), and GPU or hardware decoding (the brief asks for CPU).
 - **Would change it:** an evaluation machine so slow that the tool falls near 10x realtime.
@@ -285,3 +285,11 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Rejected, exempting blown-out frames from the freeze rule:** a new rule, chosen on one synthetic case, after the freeze.
 - **Also found:** a freeze that has been re-encoded can have its first seconds labelled `still_dead`, because the encoder keeps refining the still picture for a few seconds. The span is still found. Only the label differs.
 - **Would change it:** Evaluators counting a constant white-out as active footage.
+
+### 37. Measured speed of the shipped tool
+- **2026-12-18. Measured.**
+- **Result:** On an Apple M5 Max (18 cores, 64 GB), the 5.07 hours of clips take 65.3 s with 18 workers (median of 5 runs, range 60.5 to 67.5 s), which is 280 times realtime. With one worker they take 625.8 s (median of 3 runs, range 607.1 to 661.0 s), which is 29 times realtime. The brief asks for at least 10.
+- **How:** the shipped command on the 32 clips, timed by the command itself. Every run's output was compared with the reference file and was identical, so each run did the full work.
+- **What limits it:** decoding. It was about 90% of the prototype's CPU time. Eighteen workers give about 9.6 times the speed of one, not 18. The likely reasons, not measured: the chip's 18 cores are of two kinds with different speeds, and the workers share memory bandwidth.
+- **Caveat:** another job used the machine on and off during the runs. An earlier set of five 18-worker runs, with a stray process holding one core, took 67.1 to 69.1 s.
+- **`predictions.csv`** in the repo is the output of these runs.

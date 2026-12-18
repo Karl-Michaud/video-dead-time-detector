@@ -222,7 +222,7 @@ Decoding takes about 90% of the processing time, so only decoding fewer frames g
 
 - **Keyframes plus one frame between them.** About 1.3x faster in an early test with the same scores. No result was saved, so both must be measured again. It changes which frames the tool sees, so accuracy needs a full re-test. Keyframes alone are not enough: they are 8.3 s apart and found 2 of 10 spliced 10 s stretches.
 - **Skipping all B-frames.** Decoding is about 1.6x faster (46x against 29x on 1280x800). Rejected: recall fell from 99.3% to 95.8%, and stayed at 97.8 to 98.3% after retuning.
-- **Faster analysis code, or another language.** Rejected. Analysis is about 10% of the processing time (88 s against 866 s of decoding), so the most it could gain is 10%. Decoding already runs in FFmpeg's C code, and the image steps in OpenCV and NumPy.
+- **Faster analysis code, or another language.** Rejected. Analysis is about 10% of the processing time (88 s against 866 s of decoding, in CPU time summed over 18 workers), so the most it could gain is 10%. Decoding already runs in FFmpeg's C code, and the image steps in OpenCV and NumPy.
 - **GPU or hardware video decoding.** Not allowed. The brief asks for CPU.
 
 All of these go in the write-up's speed against accuracy table.

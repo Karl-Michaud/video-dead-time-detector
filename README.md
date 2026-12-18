@@ -92,10 +92,12 @@ The thresholds were fitted on these same 32 clips, so expect lower scores on new
 
 ## Speed
 
-Measured on SPEED-TBD, with `python -m deadtime` on the 32 development clips, about 5 hours of video:
+Measured on an Apple M5 Max (18 cores, 64 GB of memory, macOS 26.7, Python 3.12.15), with `python -m deadtime` on the 32 development clips, about 5 hours of video:
 
-- With SPEED-TBD workers, one for each core, the run takes SPEED-TBD s of wall-clock time. That is SPEED-TBD times realtime.
-- With one worker, the run takes SPEED-TBD s. That is SPEED-TBD times realtime.
+- With 18 workers, one for each core, the run takes 65.3 s of wall-clock time (median of 5 runs, range 60.5 to 67.5 s). That is 280 times realtime.
+- With one worker, the run takes 625.8 s (median of 3 runs, range 607.1 to 661.0 s). That is 29 times realtime.
+
+Every run wrote the same `predictions.csv`. Another job used the machine on and off during these runs, so they are not a best case.
 
 The goal is at least 10 times realtime on CPU. Each run prints its own speed, so you can check it on your machine. [`WRITEUP.md`](WRITEUP.md) compares speed and accuracy across the methods we tried.
 
@@ -114,6 +116,8 @@ The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the 
 - **Low-contrast work.** In simulated footage, FPR rises from 1.2% to 3.6% at 30% contrast, and to 11.8% at 12%.
 - **Grainy active footage.** At heavy simulated grain, FPR is 1.05% with the noise rule and 0.45% without it. Without the rule, a grainy covered lens is found 25% of the time, against 100% with it.
 - **Very bright dead scenes in standard-range video.** Simulated tests show that the tool can miss them.
+- **A constant white picture.** A picture that is fully white and does not change for about 10 s is flagged as `frozen`. Real overexposed work is not constant, and none of it is flagged in the clips.
+- **Damage the reader hides.** A damaged file normally prints one warning. When a Matroska or transport-stream reader skips damaged data without reporting it, nothing is printed.
 - **Black borders around the picture** are not handled. No clip has them.
 
 ## Tests
