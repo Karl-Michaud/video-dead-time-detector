@@ -248,3 +248,20 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Decision:** Build the plan as frozen. The write-up has no climbing section.
 - **Why the section goes:** The brief does not ask for it, and the write-up is limited to two pages.
 - **Also approved:** Publishing the four planning documents to the public repo, and merging Claude's own pull requests once a separate agent has run and passed them.
+
+### 33. Build the modules in parallel, each checked against the prototype
+- **2026-12-18. Decided by Karl.**
+- **Decision:** The plan's build steps 1 to 3 rebuilt the detector in three stages (version 1 without Tier 2, then Tier 2, then version 2), each with a score to hit. They are replaced by four modules built at the same time: decode, signals, rules and evaluate. Each must give the same output as the validation prototype on all 32 clips before it merges. Steps 4 to 7 are unchanged.
+- **Why:** The deadline is December 22, and the four modules only meet at three data shapes. Matching the prototype array by array is also a stricter check than hitting a score, because two errors that cancel in the score still show up in the arrays.
+- **What makes it safe:** The data shapes and the threshold values are fixed first, in one pull request, and no two workers edit the same file. The design stays frozen: a worker that suspects a prototype bug reports it and does not fix it.
+- **Cost:** The version 1 score (95.8% at 0.8%) is no longer reproduced by the shipped code. It stays in `VALIDATION-REPORT.md` as history.
+- **Would change it:** A module that cannot match the prototype. Then the mismatch is explained before anything merges.
+
+### 34. Module boundaries, the label rule and the label file
+- **2026-12-18. Decided during the build.**
+- **Three shapes cross module boundaries** (`deadtime/types.py`): the decoded samples, one set of per-slot signals, and a labelled segment. The cut between signals and rules is the prototype's own, so each side can be checked against it alone.
+- **Rejected, raw measures in and every threshold applied in `rules.py`:** Tier 2 has to know which samples are ambiguous before it tracks points, so the still test cannot move out of `signals.py` without tracking every sample. The threshold values still live in `rules.py`, and `signals.py` reads them from there.
+- **Label rule, made exact:** The plan says a segment is split where its label changes, if both parts last 10 s. Each sample gets a class: `black` if the 30 s rolling median brightness is below 45, otherwise `frozen` if the 5 s rolling median of the whole-frame change is below 0.02, otherwise `still_dead`. Within a segment, the shortest run under 10 s is merged into its longer neighbour, and this repeats until every part lasts 10 s or one part is left. The frozen test uses the freeze rule's own measure, so a segment found by that rule is labelled by it.
+- **`labels.csv`:** Every clip is covered from 0 to its length, so the scorer needs no video files. Rows are `active`, `still_dead`, `black`, `obstructed` or `leave_out`. Active rows may carry a category (`steady`, `dim`, `bright`, `idle_worn`) for the per-category false positive rates. `leave_out` seconds are not scored. `obstructed` seconds are left out of the main score and counted as dead in the second one (decision 26).
+- **Checked:** the file gives the same label for every second as the reviewed labels used in validation (0 of 18,246 seconds differ).
+- **Removed from the plan:** the figure "230 s in version 2" in the blown-out pixel row. No saved result supports it.

@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Clips show identifiable people. Never commit video, frames or cached samples.
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.npz
+*.png
+*.jpg
+*.jpeg
