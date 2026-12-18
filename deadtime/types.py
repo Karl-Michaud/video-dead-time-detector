@@ -31,7 +31,7 @@ class Samples:
 class Signals:
     """One value per slot for a clip of n = ceil(duration / SLOT_S) slots. Output of signals.
 
-    A slot with no new frame repeats the previous sample.
+    A slot with no new frame repeats the previous sample, except in frame_change.
     """
 
     duration: float
@@ -44,7 +44,10 @@ class Signals:
     short_change: np.ndarray
     """float64, (n,). Plain background change over one slot, after the rolling 40th percentile."""
     frame_change: np.ndarray
-    """float64, (n,). Whole-frame change over one slot, unsmoothed. inf at slot 0."""
+    """float64, (n,). Whole-frame change over one slot, unsmoothed. inf at slot 0.
+
+    A slot with no new frame keeps the last measured change, and is 0 once the last new frame is more than 2 s old.
+    """
     texture: np.ndarray
     """float32, (n,). Median cell texture."""
     brightness: np.ndarray
