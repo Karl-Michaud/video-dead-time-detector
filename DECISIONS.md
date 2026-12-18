@@ -276,3 +276,12 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Damage warnings:** a frame the decoder flags as corrupt counts as damage, as well as a packet that fails to decode. **Known limit:** when a Matroska reader skips damaged data with no error and no flag, nothing is printed. Transport streams have the same limit.
 - **Clips under 5 s:** the prototype crashed on them. The tool returns no segments, as the plan says for any clip under 10 s.
 - **Label accuracy is counted over every found dead second:** 5791 of 5942 (97.46%). The prototype's loop skipped the first second of three spans that start on a half second, which gave 5788 of 5939. Same percentage.
+
+### 36. A constant white picture is flagged as frozen
+- **2026-12-18. Proposed, until Karl approves.**
+- **What we found:** The synthetic tests, rebuilt for the shipped tool, flag the white-out case. The validation report said it was ignored. That was true in version 1 and the table was not run again. Version 2 added the freeze rule, and a picture that is fully white for 20 s has no change between samples, so the rule fires. The final prototype does the same on the report's own file, so the tool matches the frozen design.
+- **Decision:** Leave it. Report it as a known limit and correct the validation report.
+- **Why:** The design is frozen (decision 30), and this is the freeze rule doing what it was built to do. A picture with no detail that does not change for 10 s has nothing usable in it. Real overexposed work is not constant: none of the 1153 s of it in the clips is flagged.
+- **Rejected, exempting blown-out frames from the freeze rule:** a new rule, chosen on one synthetic case, after the freeze.
+- **Also found:** a freeze that has been re-encoded can have its first seconds labelled `still_dead`, because the encoder keeps refining the still picture for a few seconds. The span is still found. Only the label differs.
+- **Would change it:** Evaluators counting a constant white-out as active footage.

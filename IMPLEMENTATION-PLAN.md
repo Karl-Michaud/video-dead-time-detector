@@ -269,6 +269,7 @@ Read line by line on 2026-12-17.
 | Foggy or low-contrast work | False positives. At 30% contrast FPR rises from 1.2 to 3.6%, at 12% to 11.8%, in simulated footage | Known limit |
 | Grainy active footage | The noise rule flags more of it: 1.05% against 0.45% without it, at heavy simulated grain | Accepted. Without the rule, a grainy covered lens is found only 25% of the time, against 100% |
 | Very bright dead scenes on standard-range video | Missed dead time | Seen only in simulated footage. Known limit |
+| A picture that is fully white and does not change for 10 s or more | Flagged as `frozen` | Known limit (decision 36). Real overexposed work is not constant: 0 of 1153 s of it is flagged |
 | Still camera at 1 fps, in 10-bit video or at tiny sizes | Found, but may be labelled `frozen` | Label only |
 | Active footage from a fixed mount | Flagged as dead | Stated as a known limit. A hand detector is the next step |
 | Moving bags unlike the two we have | Missed dead time | Few examples to learn from. Stated in the write-up |
