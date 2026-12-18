@@ -378,7 +378,9 @@ Both FFmpeg runs used a 9 s minimum length. The loosened settings were `pic_th=0
 
 ## Synthetic tests
 
-Expected outcomes were written down before the first run. The first run matched 16 of 17. White-out failed because white is stored as about 235, not 255, in some files. After making the cutoff follow the file's colour range, all 17 match.
+Expected outcomes were written down before the first run. The first run matched 16 of 17. White-out failed because white is stored as about 235, not 255, in some files. After making the cutoff follow the file's colour range, all 17 matched in version 1.
+
+**Corrected on 2026-12-18.** This table was not run again on version 2. In the final version 16 of the 17 give the outcome below. White-out is now flagged as `frozen`, because a constant white picture does not change between samples and the freeze rule fires (decision 36). The shipped tool and the final prototype agree on this.
 
 | Test | Expected | Result |
 |---|---|---|
@@ -392,7 +394,7 @@ Expected outcomes were written down before the first run. The first run matched 
 | Camera moved once inside a dead span | flag | flagged |
 | Overexposed and still | flag | flagged |
 | Head sway with a working hand | ignore | ignored |
-| White-out | ignore | ignored after the fix |
+| White-out | ignore | ignored in version 1. **Flagged as `frozen` in the final version** |
 | **Locked camera with a working hand** | flag | flagged. **Known limit:** this is active footage |
 
 **The master doc design on the same tests.** I predicted it would flag 11 of the 17, meaning at least 80% of the span is covered. It managed only 1 of those 11.

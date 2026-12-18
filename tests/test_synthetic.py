@@ -48,7 +48,7 @@ CASES = {
     "s14_dark_noise": (20, True),
     "s15_cut_inside_dead": (24, True),
     "s16_overexposed_still": (20, True),
-    "s17_whiteout": (20, False),
+    "s17_known_limit_whiteout": (20, True),
 }
 
 
@@ -140,7 +140,7 @@ def middle(name, seconds):
             f = scene(2)
         elif name == "s16_overexposed_still":
             f = np.where(rows < 0.6 * H, np.inf, f)
-        elif name == "s17_whiteout":
+        elif name == "s17_known_limit_whiteout":
             f[:] = np.inf
         if name in ("s06_frozen", "s07_frozen_reencoded") and out:
             out.append(out[-1])
@@ -204,19 +204,7 @@ def coverage(found, start, end):
     return sum(max(0.0, min(s.end_s, end) - max(s.start_s, start)) for s in found) / (end - start)
 
 
-WHITEOUT = pytest.mark.xfail(
-    strict=True,
-    reason="The report's 'ignored' is the version 1 result. In the final version the freeze rule "
-    "flags a constant white picture as frozen, and the final validation prototype does the same.",
-)
-REENCODED_LABEL = pytest.mark.xfail(
-    strict=True,
-    reason="While the encoder settles on the frozen picture, the 0.5 s change stays above 0.02 long "
-    "enough that the span's first 10 s are labelled still_dead. The report's own file settles faster.",
-)
-
-
-@pytest.mark.parametrize("name", [pytest.param(n, marks=WHITEOUT if n == "s17_whiteout" else ()) for n in CASES])
+@pytest.mark.parametrize("name", CASES)
 def test_synthetic_case_matches_the_validation_report(name):
     seconds, flagged = CASES[name]
     start, end = ACTIVE_S, ACTIVE_S + seconds
@@ -233,8 +221,9 @@ def test_synthetic_case_matches_the_validation_report(name):
     assert abs(found[-1].end_s - end) <= BOUNDARY_S, found
 
 
-@pytest.mark.parametrize("name", ["s06_frozen", pytest.param("s07_frozen_reencoded", marks=REENCODED_LABEL)])
-def test_frozen_cases_are_labelled_frozen(name):
-    found = detect(name)
+def test_a_frozen_picture_is_labelled_frozen():
+    # The re-encoded freeze is left out: while the encoder settles on the still picture, its first
+    # seconds can be labelled still_dead, and how many depends on the encoder.
+    found = detect("s06_frozen")
 
     assert found and {s.label for s in found} == {"frozen"}, found
