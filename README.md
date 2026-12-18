@@ -9,12 +9,12 @@ The tool asks whether the background moves, not whether anything moves. A worn c
 You need Python 3.12 or later. From the repository root, install into a new virtual environment:
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 pip install .
 ```
 
-`pyproject.toml` pins the four dependencies: PyAV, OpenCV, NumPy, and SciPy.
+`pyproject.toml` pins the four dependencies: PyAV, OpenCV, NumPy, and SciPy. Their prebuilt packages need macOS 15 or later, Linux with glibc 2.28 or later (for example Ubuntu 20.04 or later), or Windows.
 
 ## Run
 
@@ -23,6 +23,7 @@ python -m deadtime /path/to/clips --out predictions.csv
 ```
 
 - The tool reads every `.mp4`, `.mov`, `.m4v`, `.mkv`, `.avi`, and `.webm` file directly inside the folder. It does not look in subfolders.
+- `--out` is required, and its folder must exist. Files whose names start with a dot are skipped.
 - `--workers N` sets how many clips run at once, one process each. The default is the number of CPU cores, or the number of clips if that is smaller.
 - At the end, the tool prints one line with the number of clips, the seconds of video, the wall-clock time, the speed as a multiple of realtime, and the number of workers.
 - If a file cannot be read, the tool names it on stderr, still writes the rows for the other clips, and exits with code 1. A file with damaged packets still runs and gets one warning on stderr.
@@ -67,7 +68,7 @@ The scorer works second by second and needs no video files. It prints recall, FN
 
 ## Results on the 32 development clips
 
-The thresholds were fitted on these same 32 clips, so expect lower scores on new footage. Our best estimate for unseen footage is 99.3 to 99.6% recall at 1.8 to 2.1% active FPR. That estimate comes from scoring each clip with thresholds tuned on the other 31. See "What to expect on new footage" in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md).
+Recall is the share of dead seconds flagged, FNR is the share missed, and active FPR is the share of active seconds flagged. The thresholds were fitted on these same 32 clips, so expect lower scores on new footage. Our best estimate for unseen footage is 99.3 to 99.6% recall at 1.8 to 2.1% active FPR. That estimate comes from scoring each clip with thresholds tuned on the other 31. See "What to expect on new footage" in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md).
 
 | Per second | Strict | ±3.0 s tolerance |
 |---|---|---|
@@ -84,6 +85,7 @@ The thresholds were fitted on these same 32 clips, so expect lower scores on new
 | Steady-head work, FPR | 4.04% (49 of 1212 s) |
 | Low-light work, FPR | 13.54% (88 of 650 s) |
 | Overexposed work, FPR | 0.00% (0 of 1153 s) |
+| Idle wearer, FPR | 0.00% (0 of 52 s) |
 
 - **Dim and steady-head work are flagged most.** The tool flags 13.54% of low-light work and 4.04% of steady-head work, although both must be kept. Clips 006, 007, 012, and 030 hold 146 of the 171 wrongly flagged seconds.
 - **The 2% FPR limit may not hold on new footage.** Tuned on 16 clips and scored on the other 16, FPR went over 2% in 42% of the splits.
@@ -92,7 +94,7 @@ The thresholds were fitted on these same 32 clips, so expect lower scores on new
 
 ## Speed
 
-Measured on an Apple M5 Max (18 cores, 64 GB of memory, macOS 26.7, Python 3.12.15), with `python -m deadtime` on the 32 development clips, about 5 hours of video:
+Measured on an Apple M5 Max (18 cores, 64 GB of memory, macOS 26.7.3, Python 3.12.15), with `python -m deadtime` on the 32 development clips, about 5 hours of video:
 
 - With 18 workers, one for each core, the run takes 65.3 s of wall-clock time (median of 5 runs, range 60.5 to 67.5 s). That is 280 times realtime.
 - With one worker, the run takes 625.8 s (median of 3 runs, range 607.1 to 661.0 s). That is 29 times realtime.
@@ -109,14 +111,15 @@ The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the 
 - **Active footage from a fixed mount.** A worn camera that does not move at all is flagged as dead.
 - **Obstructed footage.** Footage of 10 s or more with nothing usable in view, that is not still, black, or frozen, is in the labels but not detected.
 - **`frozen` is tested on synthetic video only.** No clip has a frozen stretch.
-- **A new camera.** The clips come from two cameras. Tuned on camera B's clips and scored on camera A's, FPR was 2.6 to 3.2%.
+- **A new camera.** The clips come from two cameras. Camera A records at 1280x800. Camera B has a burned-in clock and records at 1920x1080, 1280x720, and 848x480. Tuned on camera B's clips and scored on camera A's, FPR was 2.6 to 3.2%.
 - **A put-down camera on a surface that shakes.** Recall is 52% at 2 px of shake in a 1280 px wide picture.
 - **Movement over half the view.** When people or objects move over half the view or more in front of a put-down camera, the tool misses the dead time.
 - **Work of 10 s or less between two dead spans.** The tool joins the two spans, so that work is lost.
-- **Low-contrast work.** In simulated footage, FPR rises from 1.2% to 3.6% at 30% contrast, and to 11.8% at 12%.
+- **Low-contrast work.** In simulated footage (29 clips, without three blown-out ones), FPR rises from 1.2% to 3.6% at 30% contrast, and to 11.8% at 12%.
 - **Grainy active footage.** At heavy simulated grain, FPR is 1.05% with the noise rule and 0.45% without it. Without the rule, a grainy covered lens is found 25% of the time, against 100% with it.
 - **Very bright dead scenes in standard-range video.** Simulated tests show that the tool can miss them.
-- **A constant white picture.** A picture that is fully white and does not change for about 10 s is flagged as `frozen`. Real overexposed work is not constant, and none of it is flagged in the clips.
+- **A constant white picture is treated as frozen.** A picture that is fully white and does not change for about 10 s is flagged as `frozen`, by design. If every pixel clipped to white while work went on, the tool could not tell. Real overexposed work is not constant, and none of it is flagged in the clips.
+- **Memory on long clips.** A worker holds every sample of its clip in memory, and needs about 1.3 GB per hour of landscape video and about 4 GB per hour of portrait video. For clips of an hour or more, use fewer workers.
 - **Damage the reader hides.** A damaged file normally prints one warning. When a Matroska or transport-stream reader skips damaged data without reporting it, nothing is printed.
 - **Black borders around the picture** are not handled. No clip has them.
 

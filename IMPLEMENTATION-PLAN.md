@@ -1,6 +1,6 @@
 # Implementation plan
 
-**Status: approved by Karl on 2026-12-18. The design is frozen and the build follows the build order below.**
+**Status: built. The design was approved and frozen on 2026-12-18, and the build followed the order below, as changed by decision 33.**
 
 Frozen means no new rules and no threshold changes. Only bugs get fixed from here. More tuning on the same 32 clips would raise our scores without showing that the tool does better on new footage.
 
@@ -8,7 +8,7 @@ Deadline: December 22. The evidence for every choice is in `VALIDATION-REPORT.md
 
 ## Approach
 
-Build approach A, the classical two-tier cascade, with a different core signal from the master doc. This is **version 2**, after a red-team review on 2026-12-17 broke version 1 in several ways. A second round then found and fixed one serious bug in version 2 (decisions 28 to 30).
+Build approach A, the classical two-tier cascade, with a different core signal from the master doc (the original private design document). This is **version 2**, after a red-team review on 2026-12-17 broke version 1 in several ways. A second round then found and fixed one serious bug in version 2 (decisions 28 to 30).
 
 All 32 clips, Karl's reviewed labels, strict boundaries:
 
@@ -122,7 +122,7 @@ pip install .
 python -m deadtime /path/to/clips --out predictions.csv
 ```
 
-- `--workers N` is the only other option. It defaults to the number of CPU cores.
+- `--workers N` is the only other option. It defaults to the number of CPU cores, or the number of clips if that is smaller.
 - The output header is `clip,start_s,end_s,label`, sorted by clip then start, with one decimal place. Example: `clip_001.mp4,141.0,402.0,still_dead`.
 - Every row satisfies 0 ≤ start < end ≤ duration and lasts at least 10.0 s. Clips with no dead time are left out.
 - The command prints video length, wall-clock time, speed and worker count at the end.
@@ -140,7 +140,7 @@ Every row in `predictions.csv` says which kind of dead time it is. The README an
 
 - **The main tool finds these three and nothing else.** They are the brief's own types.
 - **A dead span starts when the footage becomes still, black or frozen, and ends when that stops.** Partly blocked seconds at the edges are not added. Clip 004 is `black` from 2:14.5, when the view goes dark.
-- **Obstructed footage is hand-labelled but not detected.** This is footage of 10 s or more with nothing usable in it that is not still, black or frozen. Clips 004 and 023 have about 115 s of it. Finding it is a follow-up, described below.
+- **Obstructed footage is in the labels but not detected.** This is footage of 10 s or more with nothing usable in it that is not still, black or frozen. Clips 004 and 023 have 114.5 s of it. Finding it is a follow-up, described below.
 - **Accuracy:** 97.5% of found dead seconds get the right one of `still_dead` and `black`. The errors are covered lenses near a light, which come out as `still_dead`. `frozen` is tested on synthetic video only.
 - **Scoring:** `tools/evaluate.py` reports every metric in the brief: recall, FNR, precision, F1 and active FPR, strict and with ±3.0 s tolerance. It also gives recall per label, FPR on steady-head, low-light and overexposed footage, and recall with and without the obstructed spans. The main score covers the three types.
 
@@ -153,13 +153,14 @@ DECISIONS.md            decision history, linked from the write-up
 VALIDATION-REPORT.md
 BENCHMARK-HUNT.md
 predictions.csv         output for the 32 clips
-labels.csv              hand labels, after Karl's review
+labels.csv              reference labels: made by an AI agent, reviewed by a person
 pyproject.toml          pinned: av, opencv-python-headless, numpy, scipy
 deadtime/
   __main__.py           command line, workers, CSV
   decode.py             video file to samples
   signals.py            samples to change, texture, brightness, tracking
   rules.py              signals to labelled segments, and all thresholds
+  types.py              data shapes passed between modules
 tools/evaluate.py       scores predictions.csv against labels.csv
 tests/
 ```
@@ -199,6 +200,8 @@ Each step is its own pull request.
 
 **Changed on 2026-12-18 (decision 33):** steps 1 to 3 are built as four modules in parallel, each checked against the validation prototype on all 32 clips. Steps 4 to 7 stand.
 
+Steps 1 to 6 are done. Step 7 is the final review.
+
 ## Follow-ups, only if time allows
 
 Nothing here starts until the main tool is finished, reviewed and ready to hand in.
@@ -209,7 +212,7 @@ Nothing here starts until the main tool is finished, reviewed and ready to hand 
 - **Next to a dead span:** an obstructed stretch right before or after a span the main tool already found is added to that span, whatever its length. In clip 004 this would move the first `black` start from 2:14.5 to about 2:11.
 - **Short and on its own:** under 10 s with normal footage on both sides is kept.
 - **What we know so far:** the blind labels also call clip 004's stretch dead, but they do not flag the two in clip 023. Two simple rules fail. Flagging 10 s or more without hands loses 44% of the footage we keep. Flagging views filled by one smooth surface loses about 7.5%. A small learned model is the likely route.
-- **Check before including it:** it must find the hand-labelled stretches and keep active FPR within the 2% limit. With only two clips showing it, we need more examples before trusting any result. If it fails, the write-up reports it as a known gap.
+- **Check before including it:** it must find the labelled stretches and keep active FPR within the 2% limit. With only two clips showing it, we need more examples before trusting any result. If it fails, the write-up reports it as a known gap.
 
 ### 2. Rank the kept footage
 
@@ -218,7 +221,7 @@ Nothing here starts until the main tool is finished, reviewed and ready to hand 
 
 ### 3. Speed options, tracked but not planned
 
-Decoding takes about 90% of the processing time, so only decoding fewer frames gives a real gain. The current speed is 23 to 27x realtime on one core, against the brief's 10x.
+Decoding takes about 90% of the processing time, so only decoding fewer frames gives a real gain. The shipped tool runs at 29x realtime with one worker and 280x with 18 (decision 37), against the brief's 10x.
 
 - **Keyframes plus one frame between them.** About 1.3x faster in an early test with the same scores. No result was saved, so both must be measured again. It changes which frames the tool sees, so accuracy needs a full re-test. Keyframes alone are not enough: they are 8.3 s apart and found 2 of 10 spliced 10 s stretches.
 - **Skipping all B-frames.** Decoding is about 1.6x faster (46x against 29x on 1280x800). Rejected: recall fell from 99.3% to 95.8%, and stayed at 97.8 to 98.3% after retuning.
@@ -247,7 +250,7 @@ Read line by line on 2026-12-17.
 | Steady-head, low-light and overexposed work must not be flagged | Measured per category | **Not fully met.** Steady-head 4.0%, low-light 13.5%, overexposed 0% of our test footage is flagged |
 | Missed dead time matters most | 8 s minimum, 1 s extension, 10 s join, thresholds | 99.85% recall on our labels, 98.7% on blind labels |
 | Classical methods tried, speed against accuracy shown | Write-up sections 2 and 5 | Covered |
-| Significantly faster than realtime on CPU, "e.g., >= 10× realtime", with exact time and hardware | Build step 5 | 23 to 27x with one worker and 181 to 280x with 18 in the version 2 prototype, across two sessions |
+| Significantly faster than realtime on CPU, "e.g., >= 10× realtime", with exact time and hardware | Build step 5 | Shipped tool: 625.8 s (29x) with one worker, 65.3 s (280x) with 18, on an Apple M5 Max (decision 37) |
 | Different resolutions, frame rates and codecs | One fixed set of thresholds | Two camera types in the clips. Samples of four clips, re-encoded as H.265, VP9, 15 fps, 60 fps and 640x400, gave the same spans within 1.5 s. Active footage at 1 to 10 fps is not flagged |
 | No per-clip hacks, code runs unmodified | One command, no per-clip settings | Covered |
 | `predictions.csv` format | Command and output | Covered |
@@ -266,10 +269,10 @@ Read line by line on 2026-12-17.
 | Work of 10 s or less between two dead spans | Lost | Accepted. The brief ranks missed dead time as worse |
 | Black borders around the picture | Version 1 flagged active footage when borders covered half the frame | No clip has borders. Not handled |
 | A new camera | FPR over 2%. Tuned on camera B and scored on camera A, it was 2.6 to 3.2% | One fixed threshold set, no per-clip tuning |
-| Foggy or low-contrast work | False positives. At 30% contrast FPR rises from 1.2 to 3.6%, at 12% to 11.8%, in simulated footage | Known limit |
+| Foggy or low-contrast work | False positives. At 30% contrast FPR rises from 1.2 to 3.6%, at 12% to 11.8%, in simulated footage (29 clips, without three blown-out ones) | Known limit |
 | Grainy active footage | The noise rule flags more of it: 1.05% against 0.45% without it, at heavy simulated grain | Accepted. Without the rule, a grainy covered lens is found only 25% of the time, against 100% |
 | Very bright dead scenes on standard-range video | Missed dead time | Seen only in simulated footage. Known limit |
-| A picture that is fully white and does not change for 10 s or more | Flagged as `frozen` | Known limit (decision 36). Real overexposed work is not constant: 0 of 1153 s of it is flagged |
+| A picture that is fully white and does not change for 10 s or more | Flagged as `frozen` | Intended (decision 36). Work under light so strong that every pixel clips would be flagged too. Real overexposed work is not constant: 0 of 1153 s of it is flagged |
 | Still camera at 1 fps, in 10-bit video or at tiny sizes | Found, but may be labelled `frozen` | Label only |
 | Active footage from a fixed mount | Flagged as dead | Stated as a known limit. A hand detector is the next step |
 | Moving bags unlike the two we have | Missed dead time | Few examples to learn from. Stated in the write-up |
