@@ -55,24 +55,14 @@ def decode(path: str | os.PathLike) -> Samples:
 
         if not frames:
             raise ValueError("no frames could be decoded")
-
-        if stream.duration:
-            header = stream.duration * time_base
-        elif container.duration:
-            header = container.duration / av.time_base
-        else:
-            header = None
-        truncated = header is not None and header - packets_end > TRUNCATION_TOLERANCE_S
-        duration = frames_end if header is None or truncated else header
-
-        problems = []
         if damaged:
-            problems.append(f"{damaged} damaged packet(s) or frame(s)")
-        if truncated:
-            # A demuxer that loses its place after damage reports nothing; the video just ends early.
-            problems.append(f"video ends {header - packets_end:.1f} s before the length in its header")
-        if problems:
-            print(f"warning: {path}: {'; '.join(problems)}", file=sys.stderr)
+            print(f"warning: {path}: {damaged} damaged packet(s) or frame(s)", file=sys.stderr)
+
+        header = stream.duration * time_base if stream.duration else None
+        if header is None or header - packets_end > TRUNCATION_TOLERANCE_S:
+            duration = frames_end
+        else:
+            duration = header
         if slots[-1] >= math.ceil(duration / SLOT_S):
             duration = frames_end
 
