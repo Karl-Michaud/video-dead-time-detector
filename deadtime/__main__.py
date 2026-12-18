@@ -34,6 +34,9 @@ def main() -> int:
     if not args.clips.is_dir():
         print(f"error: {args.clips} is not a folder", file=sys.stderr)
         return 1
+    if not args.out.resolve().parent.is_dir():
+        print(f"error: the folder for {args.out} does not exist", file=sys.stderr)
+        return 1
     paths = sorted(p for p in args.clips.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_SUFFIXES)
     if not paths:
         print(f"error: no video files in {args.clips}", file=sys.stderr)
