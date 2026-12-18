@@ -13,7 +13,7 @@ The tool asks whether the background moves, because a worn camera always sways, 
 5. Also flag 10 s of dark footage with almost no texture (bags, even with light leaks), a 5 s change barely above the 0.5 s change (grain on a covered lens), and 5 s of near-zero change (freezes).
 6. Join gaps of up to 2 s, keep spans of 8 s or more, join spans up to 10 s apart, and add 1 s at each end. No row is under 10 s.
 
-Earlier ideas failed. A veto by a few moving cells, taken as hands, fired in 55 to 97% of dead time in five clips, because bystanders and light leaks persist too. A noise floor per clip cut recall at 1% FPR from 97.6% to 55.8%. A black cutoff at brightness 12 missed covered lenses at 35 to 77, and only 0 to 9% of frames in an encoded synthetic freeze were identical.
+Earlier ideas failed. A veto by a few moving cells, taken as hands, fired in 55 to 97% of dead time in five clips, because bystanders and light leaks persist too. A noise floor per clip cut recall at 1% FPR from 97.6% to 55.8%. A black cutoff at brightness 12 missed covered lenses at 35 to 77. A freeze test that looked for identical frames failed too: only 0 to 9% of frames in an encoded synthetic freeze were identical.
 
 ## Results
 
@@ -29,7 +29,7 @@ Recall is 99.81% on `still_dead` and 99.87% on `black`. No clip holds a real fre
 
 ## Speed against accuracy
 
-On an Apple M5 Max (18 cores), the 5.07 h pack takes 626 s with one worker (29x realtime) and 65 s with 18 workers (280x).
+On an Apple M5 Max (18 cores), the 5.07 h of development clips takes 626 s with one worker (29x realtime) and 65 s with 18 workers (280x).
 
 | Approach | Speed | Recall, FPR | Verdict |
 |---|---|---|---|
