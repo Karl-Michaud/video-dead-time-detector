@@ -3,6 +3,7 @@ import subprocess
 import sys
 
 import numpy as np
+import pytest
 
 from test_decode import HEIGHT, WIDTH, write_video
 
@@ -65,12 +66,13 @@ def test_folder_without_videos_is_an_error(tmp_path):
     assert "no video files" in result.stderr
 
 
-def test_missing_output_folder_is_reported_before_any_clip_runs(tmp_path):
+@pytest.mark.parametrize("out", ["missing/predictions.csv", "missing/../predictions.csv", "."])
+def test_unwritable_output_path_is_reported_before_any_clip_runs(tmp_path, out):
     make_clips(tmp_path)
 
-    result = run(tmp_path, tmp_path / "missing" / "predictions.csv")
+    result = run(tmp_path, tmp_path / out)
 
     assert result.returncode == 1
-    assert "missing" in result.stderr
+    assert "cannot write" in result.stderr
     assert "Traceback" not in result.stderr
     assert "realtime" not in result.stdout
