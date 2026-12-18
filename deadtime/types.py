@@ -44,9 +44,9 @@ class Signals:
     short_change: np.ndarray
     """float64, (n,). Plain background change over one slot, after the rolling 40th percentile."""
     frame_change: np.ndarray
-    """float64, (n,). Whole-frame change over one slot, unsmoothed. inf at slot 0.
+    """float64, (n,). Whole-frame change over one slot, unsmoothed. inf until the first slot that shows a new frame.
 
-    A slot with no new frame keeps the last measured change, and is 0 once the last new frame is more than 2 s old.
+    A slot with no new frame keeps the last value, and is 0 once the last new frame is more than 2 s old.
     """
     texture: np.ndarray
     """float32, (n,). Median cell texture."""

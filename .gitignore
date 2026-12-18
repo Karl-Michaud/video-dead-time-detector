@@ -15,3 +15,6 @@ dist/
 *.png
 *.jpg
 *.jpeg
+
+# Local agent worktrees
+.claude/
