@@ -41,8 +41,12 @@ def main() -> int:
 
     workers = max(1, min(args.workers, len(paths)))
     started = time.perf_counter()
+    # Worker processes cannot find a function that lives in the module run as __main__,
+    # so hand them the copy that is importable by name.
+    from deadtime.__main__ import process_clip as importable_process_clip
+
     with multiprocessing.get_context("spawn").Pool(workers) as pool:
-        results = pool.map(process_clip, paths, chunksize=1)
+        results = pool.map(importable_process_clip, paths, chunksize=1)
     elapsed = time.perf_counter() - started
 
     failed = 0

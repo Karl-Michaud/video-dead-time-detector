@@ -265,3 +265,14 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **`labels.csv`:** Every clip is covered from 0 to its length, so the scorer needs no video files. Rows are `active`, `still_dead`, `black`, `obstructed` or `leave_out`. Active rows may carry a category (`steady`, `dim`, `bright`, `idle_worn`) for the per-category false positive rates. `leave_out` seconds are not scored. `obstructed` seconds are left out of the main score and counted as dead in the second one (decision 26).
 - **Checked:** the file gives the same label for every second as the reviewed labels used in validation (0 of 18,246 seconds differ).
 - **Removed from the plan:** the figure "230 s in version 2" in the blown-out pixel row. No saved result supports it.
+
+### 35. What the build settled that the plan left open
+- **2026-12-18. Decided during the build.** None of these changes a threshold or a rule.
+- **Result:** the four modules each matched the prototype on all 32 clips, and the one command gives 99.85% recall at 1.41% FPR (9 s missed, 171 s wrongly flagged), the same as the prototype. Two runs write identical files.
+- **Truncated files:** a file counts as truncated when its packets end more than 2 s before the length in its header. Its length is then the end of the last decoded frame. The 2 s margin keeps intact 1 fps files from being treated as cut.
+- **Frames that outlast the header:** if the last frame starts at or after the header's length, the length becomes the end of that frame, so no sample falls outside the clip. Found in review, in AVI files and in files with uneven timing.
+- **Video that is not 8-bit:** converted to 8-bit grey without stretching the pixel range. The prototype could not read 10-bit video at all.
+- **Files with no length in the header** (Matroska): the length is the end of the last decoded frame. **Rejected:** using the whole file's length instead. It counts audio and start offsets, and gave wrong lengths and false warnings on intact files.
+- **Damage warnings:** a frame the decoder flags as corrupt counts as damage, as well as a packet that fails to decode. **Known limit:** when a Matroska reader skips damaged data with no error and no flag, nothing is printed. In a test of 40 damaged files per format, every MP4 warned, 29 of 36 damaged Matroska files did, and 22 of 39 damaged transport streams did.
+- **Clips under 5 s:** the prototype crashed on them. The tool returns no segments, as the plan says for any clip under 10 s.
+- **Label accuracy is counted over every found dead second:** 5791 of 5942 (97.46%). The prototype's loop skipped the first second of three spans that start on a half second, which gave 5788 of 5939. Same percentage.

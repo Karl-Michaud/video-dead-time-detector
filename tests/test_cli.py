@@ -1,0 +1,65 @@
+import csv
+import subprocess
+import sys
+
+import numpy as np
+
+from test_decode import HEIGHT, WIDTH, write_video
+
+
+def run(folder, out, *extra):
+    return subprocess.run(
+        [sys.executable, "-m", "deadtime", str(folder), "--out", str(out), *extra],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def make_clips(folder):
+    rng = np.random.default_rng(0)
+    still = rng.integers(0, 256, (HEIGHT, WIDTH), dtype=np.uint8)
+    write_video(folder / "b_still.mp4", [still] * 300, fps=10)
+    moving = [rng.integers(0, 256, (HEIGHT, WIDTH), dtype=np.uint8) for _ in range(300)]
+    write_video(folder / "a_moving.mp4", moving, fps=10)
+    (folder / "c_broken.mp4").write_text("not a video")
+    (folder / "notes.txt").write_text("ignored")
+
+
+def test_writes_rows_for_dead_clips_only_and_survives_a_broken_file(tmp_path):
+    make_clips(tmp_path)
+    out = tmp_path / "predictions.csv"
+
+    result = run(tmp_path, out, "--workers", "2")
+
+    assert result.returncode == 1
+    assert "c_broken.mp4" in result.stderr
+    assert "notes.txt" not in result.stderr
+    assert "realtime" in result.stdout
+    lines = out.read_text().splitlines()
+    assert lines[0] == "clip,start_s,end_s,label"
+    rows = list(csv.DictReader(lines))
+    assert {row["clip"] for row in rows} == {"b_still.mp4"}
+    for row in rows:
+        start, end = float(row["start_s"]), float(row["end_s"])
+        assert row["start_s"] == f"{start:.1f}" and row["end_s"] == f"{end:.1f}"
+        assert 0 <= start < end <= 30.0
+        assert end - start >= 10.0
+        assert row["label"] in {"still_dead", "black", "frozen"}
+
+
+def test_two_runs_write_identical_files(tmp_path):
+    make_clips(tmp_path)
+    first, second = tmp_path / "first.csv", tmp_path / "second.csv"
+
+    run(tmp_path, first, "--workers", "2")
+    run(tmp_path, second, "--workers", "1")
+
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_folder_without_videos_is_an_error(tmp_path):
+    result = run(tmp_path, tmp_path / "predictions.csv")
+
+    assert result.returncode == 1
+    assert "no video files" in result.stderr
