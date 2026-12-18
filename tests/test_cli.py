@@ -1,4 +1,5 @@
 import csv
+import os
 import subprocess
 import sys
 
@@ -8,12 +9,13 @@ import pytest
 from test_decode import HEIGHT, WIDTH, write_video
 
 
-def run(folder, out, *extra):
+def run(folder, out, *extra, env=None):
     return subprocess.run(
         [sys.executable, "-m", "deadtime", str(folder), "--out", str(out), *extra],
         capture_output=True,
         text=True,
         timeout=120,
+        env=env,
     )
 
 
@@ -76,3 +78,28 @@ def test_unwritable_output_path_is_reported_before_any_clip_runs(tmp_path, out):
     assert "cannot write" in result.stderr
     assert "Traceback" not in result.stderr
     assert "realtime" not in result.stdout
+
+
+def still_clip(path):
+    frame = np.random.default_rng(0).integers(0, 256, (HEIGHT, WIDTH), dtype=np.uint8)
+    return write_video(path, [frame] * 300, fps=10)
+
+
+def test_hidden_files_are_not_clips(tmp_path):
+    still_clip(tmp_path / "clip.mp4")
+    (tmp_path / "._clip.mp4").write_bytes(b"resource fork left by a file copy")
+
+    result = run(tmp_path, tmp_path / "predictions.csv")
+
+    assert result.returncode == 0
+    assert result.stderr.count("error:") == 0
+
+
+def test_csv_is_utf8_whatever_the_locale(tmp_path):
+    still_clip(tmp_path / "日本.mp4")
+    out = tmp_path / "predictions.csv"
+
+    result = run(tmp_path, out, env={**os.environ, "LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"})
+
+    assert result.returncode == 0, result.stderr
+    assert "日本.mp4" in out.read_text(encoding="utf-8")

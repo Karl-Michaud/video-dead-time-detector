@@ -36,7 +36,7 @@ def fill(n, rows, default):
 
 def read_rows(path, fields):
     rows = defaultdict(list)
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             start, end = float(row["start_s"]), float(row["end_s"])
             rows[row["clip"]].append((start, end, *(row[k] for k in fields)))
