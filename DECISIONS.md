@@ -294,3 +294,16 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **What limits it:** decoding. It was about 90% of the prototype's CPU time. Eighteen workers give about 9.6 times the speed of one, not 18. The likely reasons, not measured: the chip's 18 cores are of two kinds with different speeds, and the workers share memory bandwidth.
 - **Caveat:** another job used the machine on and off during the runs. An earlier set of five 18-worker runs, with a stray process holding one core, took 67.1 to 69.1 s.
 - **`predictions.csv`** in the repo is the output of these runs.
+
+### 38. Run on 106 unseen clips
+- **2026-12-19. Measured, review in progress.**
+- **What was run:** the shipped tool, unchanged, on 106 clips never used for tuning. 76 are household clips at 1920x1080 and 29.97 fps (72.9 h), and 30 are automotive-workshop clips at 1280x800 and 30 fps (25.4 h). That is 98.3 h in all, from 1.5 to 118 minutes per clip. No clip failed. With 18 workers the run took about 1,200 s, about 295 times realtime. It also wrote review images, so this is not a clean timing.
+- **Nothing was tuned on these clips.** The design stays frozen (decision 30).
+- **What the tool flagged:** 22,000 s, 6.2% of the footage, in 118 intervals: `black` 4.8 h, `still_dead` 1.3 h, and no `frozen`. 56 clips had no flag.
+- **Review so far:** AI agents looked at still frames from every flagged interval (118), every stretch the tool nearly flagged (160), and 585 random unflagged windows of 20 s (3.25 h). Of the flagged seconds, 20,298 were judged dead, 1,417 not dead, and 284 partly dead or unclear. They found 203 s of missed dead time, or up to 325 s with the unclear cases. None of the random windows was fully dead.
+- **Preliminary result:** about 0.43% active FPR (0.51% if the partly dead intervals count fully against the tool), about 99.0% recall (98.4% with the unclear cases), and 92.3% precision. Recall is an upper estimate, because about 89 h of unflagged footage was not reviewed.
+- **Where it failed:** 1,290 of the 1,417 wrongly flagged seconds are dim but visible work labelled `black`: under a lifted car, in dim elevators, phone use in a dim room, and dim cleaning. 127 s are a wearer standing still, labelled `still_dead`. Most missed time is gaps inside one unchanged dead scene, such as a camera in a bag with a light fading in and out, and intervals that start or end 5 to 25 s short. Seven correctly flagged intervals have the wrong label.
+- **Not final:** Karl is reviewing every clip in video. Karl's figures will replace these.
+- **Write-up:** Karl decided on 2026-12-20 that the write-up covers the method, how correctness was checked, why the tool is CPU only and what made it fast, and the results of version 1 and version 2. This withdraws decision 32's rule against a section on how the scores climbed.
+
+<!-- UNSEEN-FIGURES -->

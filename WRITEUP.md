@@ -1,53 +1,56 @@
 # Write-up: finding dead time in head-worn video
 
-The tool uses classical signals on a CPU. We maximised recall, the share of dead seconds flagged, with active FPR, the share of active seconds flagged, under 2%. On the 32 clips that set its thresholds, it finds 99.85% of dead seconds at 1.41% FPR, but wrongly flags 13.5% of low-light and 4.0% of steady-head work. On clips left out of tuning, it scores 99.3 to 99.6% recall at 1.8 to 2.1% FPR, our best estimate for new footage. [DECISIONS.md](DECISIONS.md) and [VALIDATION-REPORT.md](VALIDATION-REPORT.md) hold the details.
+## What it does and how well
 
-## Signal design
+`deadtime` flags stretches of 10 s or more in which a head-worn camera is put down (`still_dead`), covered or in a bag (`black`), or frozen (`frozen`). We aimed for the most recall at under 2% active FPR. On the 32 development clips, which set the thresholds, it finds 99.85% of dead seconds at 1.41% active FPR (98.02% if obstructed footage counts as dead), but flags 13.54% of dim work and 4.04% of steady-head work. On 106 unseen clips (98.3 h), run unchanged, it found about 99.0% of dead time at about 0.43% active FPR and 92.3% precision. AI agents reviewed that run from still frames. The author's review of the video is in progress.
 
-The tool asks whether the background moves, because a worn camera always sways, even in steady-head work. Over 5 s, the median cell of a 6 by 8 grid typically changes by 3 to 34 grey levels in steady-head work and 0.2 to 2.0 in still, black and covered footage. A hand, a bystander or a burned-in clock usually fills under half the cells, so the median ignores it. After blur and the 320 px downscale, sensor noise in still footage moves the median cell 0.13 to 0.93 grey levels over 0.5 s, under the 1.0 still threshold.
+<!-- UNSEEN-FIGURES -->
 
-1. Decode with PyAV, skipping frames no other frame needs. Keep a 320 px brightness image every 0.5 s.
-2. Compare each blurred sample with those 5 s before and after, ignoring the overall brightness shift and blown-out cells. Keep the lower median-cell change.
-3. Below 1.0 is still, and 10 or more is moving. In between, Tier 2 tracks points and calls the camera still if over 80% moved under half a pixel.
-4. Repeat with the light levels of the two samples matched. Without it, 20% flicker cuts recall from 95% to 0%.
-5. Also flag 10 s of dark footage with almost no texture (bags, even with light leaks), a 5 s change barely above the 0.5 s change (grain on a covered lens), and 5 s of near-zero change (freezes).
-6. Join gaps of up to 2 s, keep spans of 8 s or more, join spans up to 10 s apart, and add 1 s at each end. No row is under 10 s.
+## Method: ask whether the background moves
 
-Earlier ideas failed. A veto by a few moving cells, taken as hands, fired in 55 to 97% of dead time in five clips, because bystanders and light leaks persist too. A noise floor per clip cut recall at 1% FPR from 97.6% to 55.8%. A black cutoff at brightness 12 missed covered lenses at 35 to 77. A freeze test that looked for identical frames failed too: only 0 to 9% of frames in an encoded synthetic freeze were identical.
+A worn camera always sways, even with the head held steady. A put-down camera keeps its background locked. Our first design read motion in a few cells as hands at work. That veto fired in 55 to 97% of the dead time of five clips, because bystanders and light leaks persist too.
 
-## Results
+1. **Core signal.** Every 0.5 s, compare a blurred 320 px brightness image with those 5 s before and after on a 6 by 8 grid, without the overall brightness shift and blown-out cells. Keep the median cell's change in the quieter direction. It is typically 3 to 34 grey levels in steady-head work and 0.2 to 2.0 in still, black and covered footage. Hands, bystanders and the burned-in clock fill under half the cells, so the median ignores them.
+2. **Tier 2.** Below 1.0 is still and 10 or more is moving. In between, the tool tracks up to 200 points over 5 s, and over 80% moving under half a pixel means still. That raised recall at 1% FPR on these samples from 23% to 64%.
+3. **Noise and light.** Sensor noise moves the median cell by 0.13 to 0.93 grey levels over 0.5 s, under the 1.0 line. A noise floor per clip cut recall at 1% FPR from 97.6% to 55.8%. Without matching the light levels of the two images, 20% flicker cut recall from 95% to 0%. Counting blown-out cells made sunlit work look still and raised FPR from 1.8% to 7.6%.
+4. **Bags, grain and freezes.** A camera in a bag moves, so 10 s of dark footage with almost no texture is dead, light leaks included. A 5 s change barely above the 0.5 s change is grain on a covered lens. 5 s of almost no change is a freeze.
+5. **Segments.** Join gaps of up to 2 s, keep spans of 8 s or more, join spans up to 10 s apart, and add 1 s at each end, where most missed seconds sat. No row is under 10 s.
 
-`tools/evaluate.py` scores each second, with strict boundaries.
+## Why CPU only, and what made it fast
 
-| Scored against | Recall | Precision | F1 | Active FPR |
-|---|---|---|---|---|
-| Reviewed labels | 99.85% | 97.20% | 98.51% | 1.41% |
-| Reviewed, obstructed counted as dead | 98.02% | 97.20% | 97.61% | 1.41% |
-| Blind labels | 98.7% | 98.9% | 98.8% | 0.55% |
+The brief asks for CPU at 10x realtime or more. Decoding is about 90% of the CPU time, so speed comes from decoding less. The tool skips frames that no other frame needs (1.4 to 1.7 times faster, same scores), samples twice a second at 320 px in brightness only, tracks points only on ambiguous samples, and runs one single-threaded worker per core. On an Apple M5 Max with 18 cores, the 5.07 h of development clips take 625.8 s with one worker (29x realtime) and 65.3 s with 18 (280x). One core is three times the target, so no GPU is needed. The 98.3 h unseen set took about 1,200 s with 18 workers, about 295x, while also writing review images.
 
-Recall is 99.81% on `still_dead` and 99.87% on `black`. No clip holds a real freeze, so `frozen` rests on synthetic tests only. No overexposed work is flagged, and 97.46% of found dead seconds get the right label. An AI agent labelled every clip before any detector ran, and a person reviewed all 32 from those labels, so the review was not blind. Row 2 adds 114 s of `obstructed` footage, blocked but not still, black or frozen, which the tool does not look for. Row 3 scores the validation prototype, which matches the shipped tool, on a second agent's blind labels where it was sure.
+<!-- UNSEEN-FIGURES -->
 
-## Speed against accuracy
+## How we checked it is right
 
-On an Apple M5 Max (18 cores), the 5.07 h of development clips takes 626 s with one worker (29x realtime) and 65 s with 18 workers (280x).
+- **Labels.** An AI agent labelled all 32 clips before any detector ran, and a person reviewed every clip, starting from those labels. A second agent's blind labels agree on 99.8% of the seconds where both were sure, and on them the tool finds 98.7% at 0.55% FPR.
+- **Left-out clips.** Each clip, scored with constants tuned on the other 31, gives 99.3 to 99.6% recall at 1.8 to 2.1% FPR. On random halves, FPR passed 2% in 42% of splits.
+- **Two independent red-team rounds.** Round 1 found about 15 wrong numbers and an unfair FFmpeg baseline. Round 2 found 13 more wrong claims and a bug that flagged 99 to 100% of active footage at 1 fps. All were fixed.
+- **17 synthetic cases.** 16 match outcomes written first, and white-out is `frozen` by design.
+- **Shipped code.** All four modules matched the validation prototype on all 32 clips, and 104 tests pass. A clean install and every timed run wrote a byte-identical `predictions.csv`.
+- **106 unseen clips,** run unchanged after the design was frozen.
 
-| Approach | Speed | Recall, FPR | Verdict |
-|---|---|---|---|
-| FFmpeg detectors, tuned | Not timed | 90.1%, 1.13% | Baseline |
-| Packet sizes | No decoding, nearly free | 56%, 2% | Rejected |
-| Version 1 without Tier 2 | Same decoding | 97.7%, 1.5% | Fallback |
-| Version 1 with Tier 2 | 1.5 ms per Tier 2 check | 99.3%, 1.2% | Kept |
-| Version 2 | 29x, or 280x with 18 workers | 99.85%, 1.41% | Shipped |
-| Version 1 plus hand detector | 10.2 ms per frame | Same recall, 145 s wrongly flagged, not 171 | Rejected |
-| Version 1, skipping all B-frames | Decoding 46x, against 29x | 95.8%, 0.6% | Rejected |
-| Boosted trees, no tracking | Not timed | 99.1%, 1.7 to 2.0% on left-out clips | Rejected |
+## Version 1, version 2, and why we ship version 2
 
-Only the shipped row is timed end to end. The B-frames row times decoding alone, on one thread at 1280x800. Rows 3, 4 and 7 have no 1 s extension.
+Round 1 broke version 1 on flicker, grain, short bags, freezes and camera B's bright clips. Version 2 adds light matching, grain and freeze rules, longer joins, a shorter bag window, and a lower blown-out cutoff.
 
-## Failures and next steps
+| Recall, active FPR, from `VALIDATION-REPORT.md` | Version 1 | Final version |
+|---|---|---|
+| Reviewed labels, all 32 clips | 99.55%, 1.41% | 99.85%, 1.41% |
+| Blind labels, all 32 clips | 98.1%, 0.56% | 98.7%, 0.55% |
+| Left-out clips, five thresholds retuned | 99.41%, 1.92% | 99.61%, 1.83% |
+| Left-out clips, every constant retuned | 99.55%, 1.85% | 99.27%, 2.06% |
 
-- **Dim work.** On left-out clips, 15.8 to 21.5% of dim footage is flagged. A bag texture threshold of 0.6 would cut the fitted 13.5% to 8.2% but miss 5 s more.
-- **Steady-head work.** On left-out clips, 5.9 to 6.8% is flagged, and active footage from a locked mount looks put down. A hand detector is the next step, untested in low light.
-- **Obstructed footage.** Flagging 10 s without a visible hand would discard 44% of kept footage. Two clips are too few to test a small learned model.
-- **Motion that defeats the median.** Shaking surfaces, people across half the view and a camera nudged every 6 s hide dead time.
-- **New cameras.** Tuned on the camera with a burned-in clock and scored on the other, FPR was 2.6 to 3.2%.
+On our clips only the longer join changes the score, from 27 s missed to 9 s, with the same 171 s wrongly flagged. Each other change fixes a failure the brief names in real encoded files. The cost is that work of 10 s or less between dead spans is lost. With every constant retuned on left-out clips, version 1 is about as good, so the gain is unproven on new footage. We ship version 2 since it catches more of what the brief names, with no more false positives on our clips.
+
+FFmpeg's own detectors, tuned, reach 90.1% recall at 1.13% FPR. Boosted trees on the same signals reach 99.1% at 1.7 to 2.0% on left-out clips, against 99.56% at 1.84% for version 1.
+
+## Where it fails, and what comes next
+
+- **Development clips.** A locked mount looks put down, and obstructed footage is not detected. Tuned on camera B and scored on camera A, FPR was 2.6 to 3.2%.
+- **Unseen clips.** 1,290 of the 1,417 wrongly flagged seconds were dim but visible work labelled `black`: under a lifted car, in dim elevators, phone use in a dim room, and dim cleaning. 127 s were a wearer standing still. Most missed time was gaps inside one unchanged dead scene, such as a bag with a light fading in and out, and intervals that start or end 5 to 25 s short. Seven correct flags had the wrong type. No `frozen` label appeared, so `frozen` rests on synthetic tests only.
+
+<!-- UNSEEN-FIGURES -->
+
+Next come three untested ideas: a check for a lit, moving region inside a dark picture, bridging gaps inside one unchanged scene, and detecting an obstructed lens.

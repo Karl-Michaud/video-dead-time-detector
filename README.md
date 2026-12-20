@@ -68,7 +68,7 @@ The scorer works second by second and needs no video files. It prints recall, FN
 
 ## Results on the 32 development clips
 
-Recall is the share of dead seconds flagged, FNR is the share missed, and active FPR is the share of active seconds flagged. The thresholds were fitted on these same 32 clips, so expect lower scores on new footage. Our best estimate for unseen footage is 99.3 to 99.6% recall at 1.8 to 2.1% active FPR. That estimate comes from scoring each clip with thresholds tuned on the other 31. See "What to expect on new footage" in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md).
+Recall is the share of dead seconds flagged, FNR is the share missed, and active FPR is the share of active seconds flagged. The thresholds were fitted on these same 32 clips, so expect lower scores on new footage. Before any new footage was run, our estimate for it was 99.3 to 99.6% recall at 1.8 to 2.1% active FPR. That estimate comes from scoring each clip with thresholds tuned on the other 31. See "What to expect on new footage" in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md). The measured result is in [Result on unseen footage](#result-on-unseen-footage).
 
 | Per second | Strict | ±3.0 s tolerance |
 |---|---|---|
@@ -92,6 +92,47 @@ Recall is the share of dead seconds flagged, FNR is the share missed, and active
 - **The table has no `frozen` row.** No clip has frozen footage.
 - **Obstructed footage is not in the main score.** The labels mark 114 s of it in clips 004 and 023, and the tool does not look for it. Counted as dead, strict recall is 98.02%.
 
+## Result on unseen footage
+
+After the design was frozen, we ran the tool, unchanged, on 106 clips that were never used for tuning. They hold 98.3 h of video, from 1.5 to 118 minutes per clip:
+
+- 76 household clips at 1920x1080 and 29.97 fps, 72.9 h in all
+- 30 automotive-workshop clips at 1280x800 and 30 fps, 25.4 h in all
+
+Every clip ran without a failure. With 18 workers on the machine described under "Speed", the run took about 1,200 s, about 295 times realtime. That run also wrote review images, so it is not a clean timing.
+
+<!-- UNSEEN-FIGURES -->
+
+**These figures are preliminary.** AI agents reviewed the run from still frames, and the author's review of every clip in video is in progress. That review will replace these figures. The agents looked at still frames from every flagged interval (118), from every stretch the tool nearly flagged (160), and from 585 random unflagged windows of 20 s (3.25 h).
+
+<!-- UNSEEN-FIGURES -->
+
+| Measure | Result |
+|---|---|
+| Flagged | 22,000 s (6.2% of the footage) in 118 intervals. 56 clips have no flag |
+| Flagged, by label | `black` 4.8 h, `still_dead` 1.3 h, `frozen` none |
+| Flagged seconds judged dead | 20,298 s. Another 1,417 s are not dead, and 284 s are partly dead or unclear |
+| Missed dead time found | 203 s confirmed, up to 325 s with the unclear cases. None of the random windows is fully dead |
+| Recall | About 99.0%, or 98.4% with the unclear cases |
+| Precision | 92.3% |
+| Active FPR | About 0.43%, or 0.51% if the partly dead intervals count fully against the tool |
+
+<!-- UNSEEN-FIGURES -->
+
+- **Recall is an upper estimate.** About 89 h of unflagged footage was not reviewed, so dead time missed there is not counted.
+- **`frozen` is still tested on synthetic video only.** The tool gave no `frozen` label on these clips.
+
+<!-- UNSEEN-FIGURES -->
+
+Where it failed:
+
+- 1,290 of the 1,417 wrongly flagged seconds are dim but visible work labelled `black`: under a lifted car, in dim elevators, phone use in a dim room, and dim cleaning.
+- 127 s are a wearer standing still, labelled `still_dead`.
+- Most missed time is gaps inside one unchanged dead scene, such as a camera in a bag with a light fading in and out, and intervals that start or end 5 to 25 s short.
+- Seven intervals that are rightly flagged have the wrong label.
+
+<!-- UNSEEN-FIGURES -->
+
 ## Speed
 
 Measured on an Apple M5 Max (18 cores, 64 GB of memory, macOS 26.7.3, Python 3.12.15), with `python -m deadtime` on the 32 development clips, about 5 hours of video:
@@ -101,16 +142,20 @@ Measured on an Apple M5 Max (18 cores, 64 GB of memory, macOS 26.7.3, Python 3.1
 
 Every run wrote the same `predictions.csv`. Another job used the machine on and off during these runs, so they are not a best case.
 
-The goal is at least 10 times realtime on CPU. Each run prints its own speed, so you can check it on your machine. [`WRITEUP.md`](WRITEUP.md) compares speed and accuracy across the methods we tried.
+The goal is at least 10 times realtime on CPU. Each run prints its own speed, so you can check it on your machine. [`WRITEUP.md`](WRITEUP.md) explains what makes the tool fast and compares it with the other methods we tried.
 
 ## Known limits
 
-The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the evidence for each limit.
+The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the evidence for each limit found on the development clips. The two limits found on the unseen clips link to their evidence.
 
 - **Dim and steady-head work.** The tool flags 13.54% of low-light work and 4.04% of steady-head work. Darkening every clip to half brightness gives 13.9% FPR overall.
+- **Dim but visible work flagged as `black`.** On the unseen clips, the tool flagged dim but visible work as `black`: under a lifted car, in dim elevators, phone use in a dim room, and dim cleaning. See [Result on unseen footage](#result-on-unseen-footage).
+  <!-- UNSEEN-FIGURES -->
+- **Gaps inside one dead scene, and short ends.** On the unseen clips, the tool left gaps inside one unchanged dead scene, such as a camera in a bag with a light fading in and out. Some intervals also start or end 5 to 25 s short. See [Result on unseen footage](#result-on-unseen-footage).
+  <!-- UNSEEN-FIGURES -->
 - **Active footage from a fixed mount.** A worn camera that does not move at all is flagged as dead.
 - **Obstructed footage.** Footage of 10 s or more with nothing usable in view, that is not still, black, or frozen, is in the labels but not detected.
-- **`frozen` is tested on synthetic video only.** No clip has a frozen stretch.
+- **`frozen` is tested on synthetic video only.** No development clip has a frozen stretch.
 - **A new camera.** The clips come from two cameras. Camera A records at 1280x800. Camera B has a burned-in clock and records at 1920x1080, 1280x720, and 848x480. Tuned on camera B's clips and scored on camera A's, FPR was 2.6 to 3.2%.
 - **A put-down camera on a surface that shakes.** Recall is 52% at 2 px of shake in a 1280 px wide picture.
 - **Movement over half the view.** When people or objects move over half the view or more in front of a put-down camera, the tool misses the dead time.
@@ -149,7 +194,7 @@ predictions.csv    the tool's output on the 32 development clips
 
 These documents explain the work:
 
-- [`WRITEUP.md`](WRITEUP.md) is the short technical write-up: signal design, speed, and failure modes.
+- [`WRITEUP.md`](WRITEUP.md) is the two-page technical write-up: method, how we checked it, speed, the two versions, and failure modes. [`WRITEUP.pdf`](WRITEUP.pdf) is the same text as a PDF.
 - [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) is the frozen design, with every threshold and the risks.
 - [`DECISIONS.md`](DECISIONS.md) records each design decision, with its evidence and what was rejected.
 - [`VALIDATION-REPORT.md`](VALIDATION-REPORT.md) holds the measurements behind the design and the red-team results.
