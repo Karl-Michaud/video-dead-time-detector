@@ -81,7 +81,7 @@ def test_duration_with_extra_decimals_is_rounded_down():
 
 def test_bag_rule_alone():
     signals = active(texture=[(20, 40, 0.5)], brightness=[(20, 40, 50.0)])
-    assert run(signals) == [(19.0, 41.0, "still_dead")]
+    assert run(signals) == [(19.0, 41.0, "black")]
 
 
 def test_bag_rule_needs_dark_footage():
@@ -106,27 +106,39 @@ def test_still_matched_alone():
     assert run(signals) == [(19.0, 41.0, "still_dead")]
 
 
-def test_dark_footage_is_labelled_black():
-    assert run(still((20, 60), brightness=[(0, 100, 20.0)])) == [(19.0, 61.0, "black")]
+@pytest.mark.parametrize(
+    ("brightness", "texture", "label"),
+    [
+        (30.0, 0.4, "black"),
+        (60.0, 0.4, "black"),
+        (30.0, 2.0, "still_dead"),
+        (90.0, 0.4, "still_dead"),
+        (70.0, 0.4, "still_dead"),
+        (30.0, 1.0, "still_dead"),
+    ],
+)
+def test_black_needs_dim_footage_without_detail(brightness, texture, label):
+    signals = still((20, 60), brightness=[(20, 60, brightness)], texture=[(20, 60, texture)])
+    assert run(signals) == [(19.0, 61.0, label)]
 
 
 def test_black_wins_over_frozen():
-    signals = active(frame_change=[(20, 60, 0.0)], brightness=[(0, 100, 20.0)])
+    signals = active(frame_change=[(20, 60, 0.0)], brightness=[(0, 100, 20.0)], texture=[(0, 100, 0.8)])
     assert run(signals) == [(19.0, 61.0, "black")]
 
 
 def test_split_when_both_parts_last_10_s():
-    signals = still((20, 60), brightness=[(20, 40, 20.0)])
+    signals = still((20, 60), brightness=[(20, 40, 20.0)], texture=[(20, 40, 0.8)])
     assert run(signals) == [(19.0, 40.0, "black"), (40.0, 61.0, "still_dead")]
 
 
 def test_no_split_when_one_part_is_under_10_s():
-    signals = still((20, 60), brightness=[(0, 56, 20.0)])
+    signals = still((20, 60), brightness=[(0, 56, 20.0)], texture=[(0, 56, 0.8)])
     assert run(signals) == [(19.0, 61.0, "black")]
 
 
 def test_short_middle_run_takes_its_longer_neighbours_label():
-    signals = still((20, 80), brightness=[(0, 36, 20.0)], frame_change=[(36, 40, 0.0)])
+    signals = still((20, 80), brightness=[(0, 36, 20.0)], texture=[(0, 36, 0.8)], frame_change=[(36, 40, 0.0)])
     assert run(signals) == [(19.0, 36.0, "black"), (36.0, 81.0, "still_dead")]
 
 
@@ -153,7 +165,7 @@ def test_growth_stops_at_change_of_3():
 
 def test_bag_and_noise_spans_do_not_grow():
     bag = active(texture=[(40, 60, 0.5)], brightness=[(40, 60, 50.0)], change=[(30, 40, 2.0), (60, 70, 2.0)])
-    assert run(bag) == [(39.0, 61.0, "still_dead")]
+    assert run(bag) == [(39.0, 61.0, "black")]
     noise = active(change=[(30, 70, 2.0), (40, 60, 3.0)], short_change=[(40, 60, 3.0)])
     assert run(noise) == [(39.0, 61.0, "still_dead")]
 
