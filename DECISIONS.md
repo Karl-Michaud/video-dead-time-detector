@@ -304,3 +304,12 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **Tested and not adopted:** requiring dark-scene flags to last 90 s. On the unseen set it cut wrongly flagged seconds from 1,462 to 472, but it dropped three real dead stretches and lowered recall in 13 of 40 held-out splits.
 - **Freeze:** decision 30 froze the design for the first build. This rule comes after it, on footage the thresholds were not fitted on.
 - **`predictions.csv`** in the repo is now the output with this rule.
+
+### 39. Name a stretch `black` only when it is dim and shows no detail
+- **2026-12-20. Decided by Karl.**
+- **Decision:** A slot is named `black` when its 30 s rolling median brightness is under 70 and its 30 s rolling median texture is under 1.0. Otherwise it is `frozen` if the freeze measure says so, and `still_dead` if not, as before. This replaces the brightness test below 45 in decision 34. The flagged seconds do not change, only their names.
+- **Why:** Brightness alone named dim scenes that are clearly visible and unchanging `black`. One unseen clip had 38 minutes of a camera lying on a dim floor named `black`. In the brief, `black` is a lens covered, face-down in darkness, or in a bag or pocket, with no scene to make out. `still_dead` is a camera put down, with the scene visible and unchanging. Scoring is dead against active, and recall per label is reported as a diagnostic.
+- **Evidence, share of found dead seconds given the right name:** on the 106 unseen clips, 85.31% before and 96.65% after (17,464 and 19,785 of 20,470 s). On the 32 development clips, 97.46% before and 98.67% after (5792 and 5864 of 5943 s). All 72 gained seconds are one covered lens in clip 008, named `still_dead` before and `black` now. Recall (5943 of 5951 s) and active FPR (232 of 12159 s) do not change.
+- **Limits:** The two thresholds were fitted on the labelled intervals of both sets, with no held-out check. The result is sensitive to the texture threshold: 0.7 gives 88.87% on the unseen set, and 0.8 gives 93.85%. Scenes too dark to show detail are still named `black`, although a person can make out the scene.
+- **Correction to decision 38:** It says a span found only by the bag rule or the noise rule does not grow. Such a span does not grow by itself, but it is grown along with a calm run that holds 8 s of stillness.
+- **`predictions.csv`** in the repo is now the output with this rule.
