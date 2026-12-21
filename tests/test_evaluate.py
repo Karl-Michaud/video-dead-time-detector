@@ -91,7 +91,11 @@ def test_recall_per_label_and_fpr_per_category(tmp_path):
     )
     predictions = "c.mp4,5,12,still_dead\nc.mp4,35,50,black\n"
     per_label = section(tmp_path, labels, predictions, "Recall per label, strict")
-    assert per_label == ["still_dead 50.00% (5 of 10 s)", "black 50.00% (10 of 20 s)"]
+    assert per_label == [
+        "still_dead 50.00% (5 of 10 s)",
+        "black 50.00% (10 of 20 s)",
+        "frozen 0.00% (0 of 0 s)",
+    ]
     per_category = section(tmp_path, labels, predictions, "Active FPR per category, strict")
     assert per_category == [
         "steady 50.00% (5 of 10 s)",
