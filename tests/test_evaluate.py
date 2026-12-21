@@ -101,6 +101,18 @@ def test_recall_per_label_and_fpr_per_category(tmp_path):
     ]
 
 
+def test_frozen_labels_are_scored_as_dead(tmp_path):
+    labels = "c.mp4,0,10,active,\nc.mp4,10,30,frozen,\n"
+    predictions = "c.mp4,15,25,frozen\nc.mp4,25,30,still_dead\n"
+    main = section(tmp_path, labels, predictions, MAIN_STRICT)
+    assert "recall 75.00% (15 of 20 s)" in main
+    assert "missed 5 s, wrongly flagged 0 s, dead 20 s, active 10 s" in main
+    per_label = section(tmp_path, labels, predictions, "Recall per label, strict")
+    assert "frozen 75.00% (15 of 20 s)" in per_label
+    result = run(tmp_path, labels, predictions)
+    assert "Label right on found dead seconds: 66.67% (10 of 15 s)" in " ".join(result.stdout.split())
+
+
 def test_label_accuracy_counts_frozen_as_wrong(tmp_path):
     labels = "c.mp4,0,10,still_dead,\nc.mp4,10,20,black,\nc.mp4,20,30,active,\n"
     predictions = (
