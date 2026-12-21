@@ -128,3 +128,37 @@ def test_no_split_when_one_part_is_under_10_s():
 def test_short_middle_run_takes_its_longer_neighbours_label():
     signals = still((20, 80), brightness=[(0, 36, 20.0)], frame_change=[(36, 40, 0.0)])
     assert run(signals) == [(19.0, 36.0, "black"), (36.0, 81.0, "still_dead")]
+
+
+CALM_FLANKS = [(30, 40, 2.0), (50, 60, 2.0)]
+
+
+def test_still_stretch_grows_over_calm_neighbours():
+    assert run(still((40, 50), change=CALM_FLANKS)) == [(29.0, 61.0, "still_dead")]
+
+
+def test_calm_neighbours_alone_are_not_flagged():
+    assert run(active(change=CALM_FLANKS)) == []
+
+
+def test_growth_needs_8_s_of_stillness_in_the_calm_stretch():
+    assert run(still((40, 48), change=[(30, 40, 2.0), (48, 60, 2.0)])) == [(29.0, 61.0, "still_dead")]
+    assert run(still((40, 47.5), change=[(30, 40, 2.0), (47.5, 60, 2.0)])) == []
+
+
+def test_growth_stops_at_change_of_3():
+    signals = still((40, 50), change=[(20, 70, 3.0), (34, 40, 2.9), (50, 56, 2.9)])
+    assert run(signals) == [(33.0, 57.0, "still_dead")]
+
+
+def test_bag_and_noise_spans_do_not_grow():
+    bag = active(texture=[(40, 60, 0.5)], brightness=[(40, 60, 50.0)], change=[(30, 40, 2.0), (60, 70, 2.0)])
+    assert run(bag) == [(39.0, 61.0, "still_dead")]
+    noise = active(change=[(30, 70, 2.0), (40, 60, 3.0)], short_change=[(40, 60, 3.0)])
+    assert run(noise) == [(39.0, 61.0, "still_dead")]
+
+
+def test_light_matched_and_frozen_stretches_grow():
+    assert run(active(still_matched=[(40, 50, True)], change=CALM_FLANKS)) == [(29.0, 61.0, "still_dead")]
+    frozen = active(frame_change=[(40, 60, 0.0)], change=[(35, 40, 2.0), (60, 65, 2.0)])
+    assert run(frozen) == [(34.0, 66.0, "frozen")]
