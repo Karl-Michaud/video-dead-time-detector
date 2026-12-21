@@ -10,7 +10,7 @@ from collections import defaultdict
 import numpy as np
 
 TOLERANCE_S = 3
-DEAD_LABELS = ("still_dead", "black")
+DEAD_LABELS = ("still_dead", "black", "frozen")
 CATEGORIES = ("steady", "dim", "bright", "idle_worn")
 
 

@@ -91,7 +91,11 @@ def test_recall_per_label_and_fpr_per_category(tmp_path):
     )
     predictions = "c.mp4,5,12,still_dead\nc.mp4,35,50,black\n"
     per_label = section(tmp_path, labels, predictions, "Recall per label, strict")
-    assert per_label == ["still_dead 50.00% (5 of 10 s)", "black 50.00% (10 of 20 s)"]
+    assert per_label == [
+        "still_dead 50.00% (5 of 10 s)",
+        "black 50.00% (10 of 20 s)",
+        "frozen 0.00% (0 of 0 s)",
+    ]
     per_category = section(tmp_path, labels, predictions, "Active FPR per category, strict")
     assert per_category == [
         "steady 50.00% (5 of 10 s)",
@@ -99,6 +103,18 @@ def test_recall_per_label_and_fpr_per_category(tmp_path):
         "bright 0.00% (0 of 0 s)",
         "idle_worn 0.00% (0 of 0 s)",
     ]
+
+
+def test_frozen_labels_are_scored_as_dead(tmp_path):
+    labels = "c.mp4,0,10,active,\nc.mp4,10,30,frozen,\n"
+    predictions = "c.mp4,15,25,frozen\nc.mp4,25,30,still_dead\n"
+    main = section(tmp_path, labels, predictions, MAIN_STRICT)
+    assert "recall 75.00% (15 of 20 s)" in main
+    assert "missed 5 s, wrongly flagged 0 s, dead 20 s, active 10 s" in main
+    per_label = section(tmp_path, labels, predictions, "Recall per label, strict")
+    assert "frozen 75.00% (15 of 20 s)" in per_label
+    result = run(tmp_path, labels, predictions)
+    assert "Label right on found dead seconds: 66.67% (10 of 15 s)" in " ".join(result.stdout.split())
 
 
 def test_label_accuracy_counts_frozen_as_wrong(tmp_path):
