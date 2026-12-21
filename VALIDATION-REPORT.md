@@ -2,6 +2,8 @@
 
 Measured on 2026-12-16 and 17, before any detector code was written. The goal was to test the design in the master doc (the original private design document) on the real clips and keep only what survived.
 
+**Later changes:** this report covers the first version. Decisions 38 to 40 in `DECISIONS.md` record the two rules added afterwards and the scores on 106 unseen clips. Current scores are in `README.md`.
+
 **Read this first.** A red-team review on 2026-12-17 led to version 2 of the design, and a second round tested that. The next two sections cover them. Every section after that describes version 1 and is kept as the evidence behind its choices.
 
 ## Red-team review and version 2
