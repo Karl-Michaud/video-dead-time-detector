@@ -2,6 +2,8 @@
 
 **Status: built. The design was approved and frozen on 2026-12-18, and the build followed the order below, as changed by decision 33.**
 
+**Later changes:** this plan describes the first version. Decision 38 in `DECISIONS.md` grows each dead stretch over its calm edges, and decision 39 replaces the `black` test in step 10. Current scores are in `README.md`.
+
 Frozen means no new rules and no threshold changes. Only bugs get fixed from here. More tuning on the same 32 clips would raise our scores without showing that the tool does better on new footage.
 
 Deadline: December 22. The evidence for every choice is in `VALIDATION-REPORT.md`, and the reasoning is in `DECISIONS.md`.
