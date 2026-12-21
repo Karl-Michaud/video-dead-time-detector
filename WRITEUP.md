@@ -1,63 +1,62 @@
-# Write-up: finding dead time in head-worn video
+# Finding dead time in head-worn camera footage
 
-`deadtime` flags stretches of 10 s or more in which a head-worn camera is put down (`still_dead`), covered or in a bag (`black`), or frozen (`frozen`). It uses classical signals on a CPU. The brief puts missed dead time first, so I aimed for the highest recall at a low active FPR, the share of active seconds flagged. I built the tool on the 32 development clips (5.07 h) and measured it on 106 unseen clips (98.3 h) that came after the first version. Two later rules were chosen with those clips in view, so they are not a clean test of the final version.
+**Summary.** Head-worn camera footage holds long stretches in which the camera was put down, covered or frozen. I built `deadtime` to find them with classical image signals on a CPU. It asks whether the background moves, because a worn camera sways even with a steady head, and a put-down camera does not. On 106 later clips (98.3 h), it finds 99.33% of dead seconds, flags 0.44% of active seconds, and runs at 30 times realtime on one CPU core.
 
-| Per second, strict | Development, first | Development, final | Unseen, first | Unseen, final |
-|---|---|---|---|---|
+## 1. Problem
+
+Dead time is a stretch of 10 s or more in which the camera is put down (`still_dead`), covered or in a bag (`black`), or frozen (`frozen`). The task ranks missed dead time above false flags and asks for 10 times realtime on a CPU. The hard case is a wearer who holds their head steady to work. I score each second. Recall is the share of dead seconds flagged, the active false-positive rate (FPR) is the share of active seconds flagged, and precision is the share of flagged seconds that are dead.
+
+## 2. Approach
+
+My first design looked for moving hands. Bystanders and light leaks move too, so it called 55 to 97% of the dead time in five clips active. I asked instead whether the background moves. A worn camera's background never holds still, and a put-down camera's always does, whatever moves in front of it (Figure 1).
+
+<figure>
+<img src="docs/figures/background-change.svg" alt="Background change over one development clip, with the labelled stretches shaded and the thresholds at 1.0 and 10 drawn.">
+<figcaption><strong>Figure 1.</strong> Background change in development clip <code>clip_018.mp4</code>. Blue spans are labelled dead, and grey is steady-head work. Inside the put-down stretch, 29 s fall in the unclear band, and point tracking calls all of them still.</figcaption>
+</figure>
+
+To measure the background change, the tool compares each frame with the frames 5 s before and after on a 6 by 8 grid, removes the overall brightness shift, and keeps the change of the median cell. A hand, a passer-by or a burned-in clock covers fewer than half of the cells, so the median ignores it. Sensor noise moves the change by only 0.13 to 0.93. Below 1.0 the camera counts as still, and at 10 or more as moving. In between, the tool tracks points over 5 s and calls the camera still if over 80% of them moved under half a pixel. A second comparison first matches the light level, so flicker does not count as motion.
+
+<figure>
+<img src="docs/figures/pipeline.svg" alt="Pipeline: decode, background change, point tracking only where the change is unclear, dead rules, grow and join, intervals.">
+<figcaption><strong>Figure 2.</strong> The pipeline. Point tracking runs only where the background change is unclear.</figcaption>
+</figure>
+
+Three more rules in Figure 2 catch dead footage that is not still. Ten seconds of dark footage with almost no texture is a camera in a bag, even with light leaks. Grain on a covered lens changes the picture almost as much over 0.5 s as over 5 s, so it counts as noise. A frozen picture barely changes for 5 s. Each dead stretch then grows over its calm edges, and stretches up to 10 s apart are joined.
+
+## 3. Results
+
+I built a first version on 32 development clips (5.07 h). Then 106 new clips (98.3 h) showed two faults (Table 1). The first version cut off the edges of dead stretches, where the camera settles or a hand reaches in, and named dim but visible put-down scenes `black`. The final version grows each dead stretch over its calm edges, and names a stretch `black` only when it also shows no detail.
+
+**Table 1.** Scores per second. The new clips are unseen by the first version only.
+
+| | Development, first | Development, final | New clips, first | New clips, final |
+|---|--:|--:|--:|--:|
 | Recall (dead seconds missed) | 99.85% (9 s) | 99.87% (8 s) | 98.34% (342 s) | 99.33% (139 s) |
-| Active FPR (active seconds flagged) | 1.41% (171 s) | 1.91% (232 s) | 0.44% (1,455 s) | 0.44% (1,455 s) |
+| Active FPR (seconds flagged) | 1.41% (171 s) | 1.91% (232 s) | 0.44% (1,455 s) | 0.44% (1,455 s) |
 | Precision | 97.20% | 96.24% | 93.30% | 93.36% |
-| Right label, found dead seconds | 97.46% | 98.67% | 85.24% | 96.64% |
 
-The development clips hold 5,951 dead and 12,159 active seconds, and the unseen clips 20,609 and 332,096.
+I chose both rules after seeing the new clips, so those clips are not a clean test of the final version. I believe it is still the strongest because it misses the fewest dead seconds, the costliest error. On the new clips it misses 139 s instead of 342 s at the same FPR, and names 96.64% of found dead seconds correctly instead of 85.24%. It costs 61 more flagged seconds of steady-head work in one development clip.
 
-## Method: ask whether the background moves
+## 4. Speed, and what I tried
 
-My first design read motion in a few grid cells as hands at work. That veto fired in 55 to 97% of the dead time of five clips, because bystanders and light leaks move too. The working design asks whether the background moves. A worn camera sways even when the head is held steady, and a put-down camera does not.
+I kept to the CPU because the task asks for it, a first filter must be cheap, and classical signals already reach 99.87% recall. No learned option in Table 2 raised recall. Decoding takes about 90% of the time, so the tool decodes less. It skips frames no other frame needs, keeps two small grey frames a second, tracks points only around the 8.4% of unclear samples, and runs one worker per core. On an Apple M5 Max, the development clips take 603.4 s on one core (30 times realtime), or 61.5 s on 18 cores (297 times).
 
-1. **Core signal.** Every 0.5 s, compare a blurred 320 px brightness image with those 5 s before and after on a 6 by 8 grid, without the overall brightness shift and blown-out cells. The median cell's change is typically 3 to 34 grey levels in steady-head work and 0.2 to 2.0 in still, black and covered footage. A hand, a bystander or a burned-in clock fills under half the cells, so the median ignores it.
-2. **Point tracking.** A change below 1.0 is still, and 10 or more is moving. In between, point tracking decides, and the camera is still if over 80% of points move under half a pixel in 5 s.
-3. **Noise and light.** Sensor noise moves the median cell by 0.13 to 0.93 grey levels, under the 1.0 line. A second comparison matches the light levels first. Without it, 20% flicker cut recall from 95% to 0%.
-4. **Bags, grain and freezes.** A camera in a bag moves, so the bag rule calls 10 s of dark footage with almost no texture dead, light leaks included. A 5 s change barely above the 0.5 s change is grain on a covered lens. 5 s of almost no change is a freeze.
-5. **Segments.** Join gaps of up to 2 s, keep spans of 8 s or more, join spans up to 10 s apart, and add 1 s at each end. No row is under 10 s.
+**Table 2.** Approaches I tried during design, on the development clips. Boosted trees were scored on left-out clips.
 
-## How I checked that it is right
+| Approach | Speed | Recall | Active FPR | Result |
+|---|---|--:|--:|---|
+| FFmpeg's black and freeze detectors, tuned | Not timed | 90.1% | 1.13% | Baseline |
+| Background change only | Same decoding | 97.7% | 1.5% | Base |
+| Plus point tracking | 1.5 ms per check | 99.3% | 1.2% | Kept |
+| Plus a hand detector (learned) | 10.2 ms per frame | Same | 145 s, not 171 s | Rejected |
+| Skip all B-frames | Decoding 46x, not 29x | 95.8% | 0.6% | Rejected |
+| Boosted trees (learned) | Not timed | 99.1% | 1.7 to 2.0% | Rejected |
 
-- **Labels made before the detector.** An AI agent labelled the 32 development clips before any detector ran, and I reviewed every clip. A second agent's blind labels agree with mine on 99.8% of the seconds where both were sure.
-- **Red team.** Two rounds of agents that could report only what a run showed found about 28 wrong figures and a 1 fps bug, all fixed.
-- **Shipped code.** Each module of the first build matched the validation prototype array by array on all 32 clips. The growth and naming rules were checked by tests, an independent brute-force rewrite on about 5,000 random cases each, and byte-identical reruns. 115 tests run without any clip.
-- **Unseen labels.** I reviewed all 106 clips in a timeline editor, starting from the first version's 118 intervals, and corrected, deleted or added intervals. AI reviewers re-checked the 51 intervals in my labels and the 59 I deleted, and a sweep of all 98.3 h at one frame per 3 s found no dead stretch the labels had missed. Labels that start from the tool's output can lean toward it. The sweep checks for missed stretches, and the re-check of every interval checks boundaries and types.
+## 5. How I checked it
 
-## Why CPU only, and what made it fast
+An AI agent labelled the development clips before any detector ran, and I reviewed every clip. A blind second labeller agreed on 99.8% of seconds where both were sure. Two rounds of independent agents found about 28 wrong figures and a bug that flagged video at one frame per second as frozen, all fixed. The first build matched the prototype array by array, and 115 tests run on synthetic video. I labelled the new clips by correcting the first version's output, so AI reviewers re-checked each interval, and a sweep of all 98.3 h found no missed dead stretch. The [README](README.md) gives full results and how to reproduce them.
 
-The brief asks for CPU at 10x realtime or more, and a Stage-0 filter over thousands of hours should be cheap and run anywhere. Classical signals reach 99.87% recall on the development clips, and no learned option I tried raised recall. Decoding is about 90% of the CPU time, so the tool decodes less. It skips frames that no other frame needs, keeps two 320 px brightness images per second, tracks points only around the 8.4% of samples that are unclear (13.9% of samples in all), and runs one single-threaded worker per core. On an Apple M5 Max (18 cores, 64 GB), the 5.07 h of development clips take 603.4 s with one worker (30x realtime) and 61.5 s with 18 (297x, median of 3 runs). The 98.3 h of unseen clips take 1,361 s with 18 workers (260x).
+## 6. Limits and next steps
 
-| Approach | Speed | Recall, active FPR, development clips | Verdict |
-|---|---|---|---|
-| FFmpeg detectors, tuned | Not timed | 90.1%, 1.13% | Baseline |
-| Packet sizes only | No decoding | 56%, 2% | Rejected |
-| Background change only | Same decoding | 97.7%, 1.5% | Fallback |
-| Plus point tracking | 1.5 ms per check | 99.3%, 1.2% | Kept |
-| Plus a hand detector | 10.2 ms per frame | Same recall, 145 s flagged, not 171 | Rejected |
-| Skip all B-frames | Decoding 46x, not 29x | 95.8%, 0.6% | Rejected |
-| Boosted trees | Not timed | 99.1%, 1.7 to 2.0% on left-out clips | Rejected |
-| Final version | 30x, 297x on 18 workers | 99.87%, 1.91% | Shipped |
-
-Rows 3, 4 and 6 come from the prototype without the 1 s extension, and row 6 times decoding alone.
-
-## First version against final version
-
-The unseen clips showed two faults that the development clips hid. No rule fired on 91% of the seconds the first version missed there. They were the edges of dead stretches, where the camera settles or a hand reaches in, and flicker gaps inside them. So the final version grows each dead stretch over its calm neighbours, with background change under 3.0, when the calm run holds 8 s of stillness. Brightness alone also named dim but visible put-down scenes `black`, such as 38 minutes of a camera on a dim floor. The final version names a stretch `black` only when it also shows no detail.
-
-I compared rule variants on saved measurements of both sets. In 40 splits, I picked settings on a random half of the unseen clips plus the development clips and scored the other half. Growth at 3.0 was part of the picked setting in 33 of 40. Requiring bag-rule flags to last 90 s cut wrongly flagged unseen seconds by two thirds. It also dropped three real dead stretches and lowered held-out recall in 13 of 40 splits, so I rejected it.
-
-I believe the final version is the strongest because it misses the fewest dead seconds. On the unseen clips it misses 139 s instead of 342 s at the same 0.44% FPR, and it names 96.64% of found dead seconds correctly instead of 85.24%. Growth only adds flagged time, so its risk is false flags. It added none on the unseen clips, and 61 s on the development clips. All 61 s are steady-head work in clip 012, where growth joined three of the first version's four short flags, so steady-head FPR rises from 4.04% to 9.08%. The 203 s gained on the unseen clips come from 7 clips, 130 s of them from one. I chose the values with those clips in view, so they are no longer a clean test. The naming thresholds have no held-out check.
-
-## Where it fails, and what comes next
-
-- **Dim work taken for a bag.** 70 of the 107 rows on the unseen clips hold no dead time. 59 are intervals I deleted outright, which the reviewers described as phone use in dim light, work under a car or dashboard, dim work with hands or arms visible, or a worn camera pointed at the floor. Without the bag rule, the unseen clips would have 462 wrongly flagged seconds instead of 1,455, but 144 more missed. Development recall would fall from 99.87% to 96.14%, because real footage in a bag moves.
-- **Dim and steady-head work.** On the development clips, which set the thresholds, the tool flags 13.54% of dim and 9.08% of steady-head work. With thresholds tuned without the clip being scored, the first version flagged 15.8 to 21.5% and 5.9 to 6.8%.
-- **A perfectly still wearer** looks like a camera on a shelf. None of the 52 s of idle wearers in the development clips is flagged.
-- **Naming.** A put-down camera in a scene too dark to show detail is named `black`.
-- **Not covered.** The tool does not look for obstructed footage. No `frozen` label appeared on either set, so the freeze rule rests on synthetic tests.
-- **Next.** A darkness baseline per clip, so that dark is judged against that camera and scene. Then a small learned hand or object check on the short dark candidates only, so the cost stays low.
+The main weakness is dim work, such as phone use or work under a car, taken for a camera in a bag. On the new clips, 70 of the 107 flagged intervals hold no dead time, and the tool flags 1,455 active seconds, 0.44% of active time. Without the bag rule, 462 s would be flagged wrongly but 144 s more missed, so I kept it. The tool also flags 9.08% of steady-head work on the development clips, and a perfectly still wearer looks like a put-down camera. Next, I would judge darkness against each clip's own baseline, and check short dark candidates with a small learned hand detector.
