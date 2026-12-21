@@ -1,6 +1,7 @@
 """Signals to labelled segments, and every threshold.
 
-The values are frozen. IMPLEMENTATION-PLAN.md gives the evidence for each one.
+IMPLEMENTATION-PLAN.md gives the evidence for each value. The two growth values were added
+later, chosen on a held-out check of unseen footage (DECISIONS.md, decision 38).
 """
 
 import math
@@ -27,6 +28,8 @@ NOISE_CHANGE = 4.0
 NOISE_RATIO = 1.15
 
 FROZEN = 0.02
+GROW_CHANGE = 3.0
+GROW_MIN_STILL_S = 8.0
 BLACK_LABEL = 45.0
 
 SHORT_JOIN_S = 2.0
@@ -48,7 +51,7 @@ def segments(signals: Signals) -> list[Segment]:
     if duration < MIN_ROW_S:
         return []
     frozen = median_filter(np.minimum(signals.frame_change, FRAME_CHANGE_CAP), CHANGE_WINDOW) < FROZEN
-    spans = _spans(_dead(signals, frozen), signals.duration, duration)
+    spans = _spans(_grow(_dead(signals, frozen), signals, frozen), signals.duration, duration)
     black = median_filter(signals.brightness, BLACK_WINDOW) < BLACK_LABEL
     classes = np.where(black, "black", np.where(frozen, "frozen", "still_dead"))
     return [
@@ -62,6 +65,18 @@ def _dead(s: Signals, frozen: np.ndarray) -> np.ndarray:
     noise = (s.change < NOISE_CHANGE) & (s.change < NOISE_RATIO * s.short_change)
     bag = (median_filter(s.texture, BAG_WINDOW) < BAG_TEXTURE) & (s.brightness < BAG_BRIGHTNESS)
     return s.still | s.still_matched | noise | frozen | bag
+
+
+def _grow(dead: np.ndarray, s: Signals, frozen: np.ndarray) -> np.ndarray:
+    """Each calm run that holds 8 s of stillness becomes dead as a whole."""
+    calm = dead | (s.change < GROW_CHANGE)
+    edges = np.flatnonzero(np.diff(np.r_[0, calm.astype(int), 0]))
+    stillness = np.cumsum(np.r_[0, s.still | s.still_matched | frozen])
+    grown = dead.copy()
+    for a, b in zip(edges[::2], edges[1::2]):
+        if (stillness[b] - stillness[a]) * SLOT_S >= GROW_MIN_STILL_S:
+            grown[a:b] = True
+    return grown
 
 
 def _spans(dead: np.ndarray, raw_duration: float, duration: float) -> list[list[float]]:
