@@ -34,7 +34,7 @@ On the development clips, the 5 s change is typically 0.2 to 2.0 grey levels for
 
 ## 3. Results
 
-On the new clips, the final version misses 139 dead seconds where the first version missed 342, flags no more active seconds, and types 96.64% of the dead seconds it flags correctly, up from 85.24%. On the development clips it flags 61 more steady-head seconds, all in one clip.
+On the new clips, the final version misses 139 dead seconds, down from 342, flags no more active seconds, and types 96.64% of flagged dead seconds correctly, up from 85.24%. On the development clips it flags 61 more steady-head seconds, all in one clip.
 
 **Table 1.** Scores per second. Dead and active: 5,951 and 12,159 s (development), 20,609 and 332,096 s (new).
 
@@ -46,7 +46,7 @@ On the new clips, the final version misses 139 dead seconds where the first vers
 
 ## 4. Speed, and other approaches
 
-Decoding is about 90% of the work, so the tool skips frames no other frame is decoded from, keeps two per second, and runs one clip per core. On an Apple M5 Max, it runs at 30 times realtime on one core (development clips) and 260 times on 18 (new clips). No learned option beat the rules on recall.
+Decoding is about 90% of the work, so the tool skips frames no other frame is decoded from, keeps two per second, and runs one clip per core. On an Apple M5 Max (18 cores), the 5.07 h of development clips take 603.4 s on one core (30 times realtime) and 61.5 s on 18 (297 times), and the 98.3 h of new clips 1,361 s on 18 (260 times). No learned option beat the rules on recall.
 
 **Table 2.** Tried on the development clips while designing. Arrows go from without to with; x is times realtime.
 
@@ -60,4 +60,4 @@ Decoding is about 90% of the work, so the tool skips frames no other frame is de
 
 ## 5. Limits and next steps
 
-The main weakness is dim work, like phone use or work under a car, taken for a camera in a bag. On the new clips, 70 of 107 rows hold no dead time, but they hold under 7% of flagged seconds. Without the bag rule, 462 active seconds would be flagged instead of 1,455, but 144 more dead seconds missed. On the development clips, the tool flags 110 of 1,212 steady-head seconds, and a perfectly still wearer looks put down. Next, I would judge darkness per clip and check short dark intervals with a hand detector.
+The main weakness is dim work, like phone use or work under cars, taken for a camera in a bag. On the new clips, 70 of 107 rows hold no dead time, but they are short: 93.36% of flagged seconds are dead (the precision). Without the bag rule, 462 active seconds would be flagged instead of 1,455, but 144 more dead ones missed. On the development clips, 110 of 1,212 steady-head seconds are flagged, since a still wearer looks put down. Next, I would judge darkness per clip and check short dark rows for hands.
