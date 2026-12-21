@@ -1,8 +1,8 @@
 # Implementation plan
 
-**Status: built. The design was approved and frozen on 2026-12-18, and the build followed the order below, as changed by decision 33.**
+> **This plan describes the first version, not the shipped tool.** The shipped tool differs in two rules, both in `DECISIONS.md`. Decision 38 grows each dead stretch over its calm edges, before step 9 joins dead slots into spans. Decision 39 changes the `black` test in step 10 from brightness below 45 to brightness below 70 and texture below 1.0. `README.md`, `deadtime/rules.py` and `DECISIONS.md` describe the shipped tool, and `README.md` has its scores.
 
-**Later changes:** this plan describes the first version. Decision 38 in `DECISIONS.md` grows each dead stretch over its calm edges, and decision 39 replaces the `black` test in step 10. Current scores are in `README.md`.
+**Status: built. The design was approved and frozen on 2026-12-18, and the build followed the order below, as changed by decision 33.**
 
 Frozen means no new rules and no threshold changes. Only bugs get fixed from here. More tuning on the same 32 clips would raise our scores without showing that the tool does better on new footage.
 

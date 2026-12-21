@@ -177,3 +177,5 @@ The clips show identifiable people, so the clips and frames from them are not in
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+The MIT license covers the code in this repository, and the prebuilt PyAV packages that the tool depends on include the GPL libraries x264 and x265.
