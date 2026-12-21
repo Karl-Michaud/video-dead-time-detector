@@ -294,3 +294,13 @@ Entries are added when the decision is made. Wrong turns stay in, marked as over
 - **What limits it:** decoding. It was about 90% of the prototype's CPU time. Eighteen workers give about 9.6 times the speed of one, not 18. The likely reasons, not measured: the chip's 18 cores are of two kinds with different speeds, and the workers share memory bandwidth.
 - **Caveat:** another job used the machine on and off during the runs. An earlier set of five 18-worker runs, with a stray process holding one core, took 67.1 to 69.1 s.
 - **`predictions.csv`** in the repo is the output of these runs.
+
+### 38. Grow each dead stretch over its calm edges
+- **2026-12-20. Decided by Karl.**
+- **Decision:** Before dead slots are joined into spans, a slot counts as calm when it is already dead or its background change is under 3.0. Each run of calm slots that holds at least 8 s of stillness becomes dead as a whole. Stillness counts only the still test, the light-matched still test and the freeze rule, so a span found only by the bag rule or the noise rule does not grow.
+- **Why:** The tool flagged only the fully still middle of a dead stretch and cut off its edges, where the camera settles, the light flickers or a hand reaches in. On the 106 unseen clips, no rule fired on 91% of the missed seconds. Missed dead time is the costliest error in the brief.
+- **Evidence, 106 unseen clips (98.3 hours) against Karl's reviewed labels:** recall rises from 98.35% to 99.33%, and missed seconds fall from 340 to 138. The false-flag rate stays at 0.44%. The two values were chosen on a held-out check of this footage.
+- **On the 32 development clips:** recall rises from 99.85% to 99.87% (9 to 8 s missed). FPR rises from 1.41% to 1.91% (171 to 232 s wrongly flagged). All 61 new wrongly flagged seconds are steady-head work in clip 012, whose four short flagged pieces grow into two longer spans. Steady-head FPR rises from 4.04% to 9.08%.
+- **Tested and not adopted:** requiring dark-scene flags to last 90 s. On the unseen set it cut wrongly flagged seconds from 1,462 to 472, but it dropped three real dead stretches and lowered recall in 13 of 40 held-out splits.
+- **Freeze:** decision 30 froze the design for the first build. This rule comes after it, on footage the thresholds were not fitted on.
+- **`predictions.csv`** in the repo is now the output with this rule.
