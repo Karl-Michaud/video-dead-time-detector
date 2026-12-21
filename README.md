@@ -4,14 +4,14 @@
 
 The tool asks whether the background moves, not whether anything moves. A worn camera sways all the time, even when the wearer holds their head steady. A camera on a table keeps its background locked in place, even when people walk past, the light flickers, or a burned-in clock ticks. The tool compares each picture with the pictures 5 s before and 5 s after, cell by cell on a 6 by 8 grid, and keeps the change of the median cell. A hand or a bystander covers less than half of the cells, so the median ignores it. Separate rules catch a camera in a dark bag that moves, a grainy covered lens, and a frozen picture. Each dead stretch then grows over its calm edges, where the camera settles or the light flickers.
 
-On 106 unseen clips (98.3 h), the tool finds 99.33% of dead seconds and flags 0.44% of active seconds. On one CPU core it runs at 30 times realtime. [Results](#results) and [Speed](#speed) give the details, and [`WRITEUP.md`](WRITEUP.md) explains the method.
+On 106 later clips (98.3 h), which arrived after the first version but helped choose the final version's two rules, the tool finds 99.33% of dead seconds and flags 0.44% of active seconds. On one CPU core it runs at 30 times realtime. [Results](#results) and [Speed](#speed) give the details, and [`WRITEUP.md`](WRITEUP.md) explains the method.
 
 ## Install
 
-You need Python 3.12 or later. From the repository root, install into a new virtual environment:
+From the repository root, install into a new virtual environment, with `python3` being Python 3.12 or later:
 
 ```sh
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install .
 ```
@@ -56,7 +56,7 @@ A dead stretch covers the footage that is still, black, or frozen, and the calm 
 
 ## Results
 
-Recall is the share of dead seconds flagged, FNR is the share missed, and active FPR is the share of active seconds flagged. All figures are for the final version, per second. "Development" is the 32 clips the tool was built on (5.07 h). "Unseen" is 106 clips (98.3 h) of household and automotive-workshop footage that arrived after the first version was finished.
+Recall is the share of dead seconds flagged, FNR is the share missed, and active FPR is the share of active seconds flagged. All figures are for the final version, per second. "Development" is the 32 clips the tool was built on (5.07 h). "Unseen" is 106 clips (98.3 h) of household and automotive-workshop footage that arrived after the first version was finished. They are unseen by the first version only. Two rules of the final version were chosen with them in view, so they are not a clean test of it.
 
 | Per second | Development, strict | Development, ±3.0 s | Unseen, strict | Unseen, ±3.0 s |
 |---|---|---|---|---|
@@ -78,7 +78,6 @@ Recall is the share of dead seconds flagged, FNR is the share missed, and active
 
 - **The first version scored 99.85% recall at 1.41% FPR on the development clips, and 98.34% at 0.44% on the unseen clips.** The final version adds two rules, decisions 38 and 39 in [`DECISIONS.md`](DECISIONS.md). [`WRITEUP.md`](WRITEUP.md) compares the two versions.
 - **Steady-head work is the main cost of the final version.** All 61 extra wrongly flagged seconds on the development clips are steady-head work in clip 012.
-- **Dim work causes most false flags on the unseen clips.** 70 of the 107 rows there hold no dead time. They last 10 to 82 s, and most are dim work.
 - **The table has no `frozen` row.** The tool gave no `frozen` label on either set.
 - **Obstructed footage is not in the main score.** The tool does not look for it. The last row counts it as dead.
 
@@ -95,11 +94,11 @@ python tools/evaluate.py predictions-unseen.csv labels-unseen.csv
 - **Unseen labels.** The 106 unseen clips were labelled in six steps:
   1. The first version ran on all 106 clips and flagged 118 intervals.
   2. I went through every clip in a timeline editor. I kept, corrected or deleted each of the 118 intervals, and added the dead time it missed. I deleted 59 outright.
-  3. Independent AI reviewers re-checked all 110 intervals I had kept, changed or deleted, from frames with 30 s of context.
+  3. Independent AI reviewers re-checked 110 intervals from frames with 30 s of context: the 51 in my labels, kept, corrected or added, and the 59 I deleted outright.
   4. All 98.3 h were swept at one frame per 3 s (1,174 contact sheets) for dead time that nobody had marked.
   5. The 17 strongest candidates were settled at one frame per second by measuring how far the picture moved. A put-down camera moved under 0.5 px in 5 s, and a worn one 1 to 60 px. 11 candidates were a worn camera held still. None added dead time outside the existing labels.
-  6. Steps 3 to 5 changed 14 of my labels by 56 s in all: 8 boundary moves of 3 to 20 s, and 6 type fixes.
-- **A possible lean.** The unseen labels started from the first version's output, so they could lean toward it. The sweep in step 4 is the check on that.
+  6. Steps 3 to 5 changed 14 of my labels: 8 boundary moves of 3 to 20 s (56 s in all) and 6 type fixes.
+- **A possible lean.** The unseen labels started from the first version's output, so they could lean toward it. The sweep in step 4 checks for missed stretches, and the independent re-check of every interval in step 3 checks boundaries and types.
 - **Scoring.** Each second is dead or active. `obstructed` and `leave_out` seconds are left out of the main score. In `labels-unseen.csv`, `leave_out` marks the 653 s that I gave a note instead of a label. Counted as active, they would raise the unseen FPR from 0.44% to 0.49%. The ±3.0 s score also skips the seconds within 3 s of each change in the labels.
 - **Label files.** Rows cover each clip from 0 s to its end. Each row is `active`, `still_dead`, `black`, `obstructed`, or `leave_out`. An `active` row in `labels.csv` can have a category: `steady` for steady-head work, `dim` for low-light work, `bright` for overexposed work, or `idle_worn` for a worn camera with an idle wearer. `labels-unseen.csv` has no categories.
 - **Choosing the final rules.** The two changes in the final version were chosen with the unseen clips in view, so those clips are no longer a clean test of it. The 203 dead seconds that the final version gains there come from 7 clips, 130 s of them from one. The `black` naming thresholds have no held-out check. See decisions 38 to 40.
@@ -116,10 +115,11 @@ Every run wrote a file identical to `predictions.csv` or `predictions-unseen.csv
 
 ## Known limits
 
-The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the evidence for each limit found on the development clips with the first version.
+The Risks table in [`IMPLEMENTATION-PLAN.md`](IMPLEMENTATION-PLAN.md) gives the evidence for each limit found on the development clips with the first version. Rates on the development clips come from the clips the thresholds were tuned on, so expect higher rates on new footage.
 
-- **Dim work flagged as `black`.** On the unseen clips, 70 of the 107 rows hold no dead time, and 57 of those are named `black`. Most are short stretches of dim but visible work: under a lifted car, under a dashboard, in a lift, or on a phone in a dark room. On the development clips, the tool flags 13.54% of low-light work.
-- **Steady-head work.** The tool flags 9.08% of steady-head work on the development clips, all of it in clip 012.
+- **Dim work flagged as `black`.** On the unseen clips, 70 of the 107 rows hold no dead time, and 57 of those are named `black`. 59 of the 70 are intervals I deleted outright, and the reviewers who re-checked them described each one as phone use in dim light, work under a car or dashboard, dim work with hands or arms visible, or a worn camera pointed at the floor. The other 11 lie on stretches I marked obstructed or gave a note. On the development clips, the tool flags 13.54% of low-light work. With thresholds tuned without the clip being scored, the first version flagged 15.8 to 21.5%.
+- **Steady-head work.** The tool flags 9.08% of steady-head work on the development clips, all of it in clip 012. With thresholds tuned without the clip being scored, the first version flagged 5.9 to 6.8%.
+- **The FPR may not stay low on new footage.** Tuned on 16 development clips and scored on the other 16, the first version's FPR went over 2% in 42% of the splits.
 - **A worn camera that does not move.** A wearer who stands perfectly still, or a camera on a fixed mount, can look the same as a camera put down.
 - **Dark scenes are named `black`.** A put-down camera in a scene too dark to show detail is named `black`, even when a person can make out the scene. The flagged seconds are the same either way.
 - **Obstructed footage.** Footage of 10 s or more with nothing usable in view, that is not still, black, or frozen, is in the labels but not detected.
